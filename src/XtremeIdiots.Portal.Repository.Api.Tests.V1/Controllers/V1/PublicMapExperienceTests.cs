@@ -283,6 +283,157 @@ public sealed class PublicMapExperienceTests : IDisposable
         Assert.Equal(1, entry.ServerLikes);
     }
 
+    [Fact]
+    public async Task Rotations_ExposeAppliedCod5VariantsSeparatelyWithoutClaimingAnEffectiveRotation()
+    {
+        var server = Server(GameType.CallOfDuty5);
+        var mapA = Map("mp_a", GameType.CallOfDuty5);
+        var mapB = Map("mp_b", GameType.CallOfDuty5);
+        Vote(mapA, server, true);
+        var small = AddManagedAssignment(server, "SCR_SMALL_ROTATION", mapA, mapB, mapA);
+        var medium = AddManagedAssignment(server, "scr_med_rotation", mapB);
+        var large = AddManagedAssignment(server, "scr_large_rotation", mapA);
+        AddManagedAssignment(server, "scr_small_rotation", mapB).ActivationState = (int)ActivationState.Inactive;
+        AddManagedAssignment(server, "scr_aacp_maps_1", mapA);
+        await context.SaveChangesAsync();
+        var api = (IMapRotationsApi)new MapRotationsController(context);
+
+        var publicServer = Assert.Single((await api.GetPublicServerRotations()).Result!.Data!.Servers);
+        var effective = (await api.GetEffectiveServerRotation(server.GameServerId)).Result!.Data!;
+
+        Assert.False(publicServer.IsAvailable);
+        Assert.Null(publicServer.Source);
+        Assert.Empty(publicServer.Maps);
+        Assert.Equal(new[] { small.MapRotationServerAssignmentId, medium.MapRotationServerAssignmentId, large.MapRotationServerAssignmentId },
+            publicServer.ManagedVariants.Select(v => v.MapRotationServerAssignmentId));
+        var variant = publicServer.ManagedVariants[0];
+        Assert.Equal(small.MapRotationId, variant.MapRotationId);
+        Assert.Equal("SCR_SMALL_ROTATION", variant.ConfigVariableName);
+        Assert.Equal(small.MapRotation.Title, variant.RotationTitle);
+        Assert.Equal(new[] { "mp_a", "mp_b", "mp_a" }, variant.Maps.Select(m => m.MapName));
+        Assert.Equal(new[] { "war", "dm", "war" }, variant.Maps.Select(m => m.GameMode));
+        Assert.Equal(1, variant.Maps[0].ServerLikes);
+        Assert.Equal(publicServer.ManagedVariants.Select(v => v.MapRotationServerAssignmentId),
+            effective.ManagedVariants.Select(v => v.MapRotationServerAssignmentId));
+    }
+
+    [Fact]
+    public async Task Rotations_VariantUsesReferencedCod5MapWhenNamesMatch()
+    {
+        var server = Server(GameType.CallOfDuty5);
+        var first = new Map
+        {
+            MapId = Guid.Parse("00000000-0000-0000-0000-000000000001"),
+            MapName = "mp_shared",
+            GameType = (int)GameType.CallOfDuty5,
+            TotalLikes = 9
+        };
+        var referenced = new Map
+        {
+            MapId = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff"),
+            MapName = "mp_shared",
+            GameType = (int)GameType.CallOfDuty5,
+            TotalDislikes = 3
+        };
+        context.Maps.AddRange(first, referenced);
+        Vote(referenced, server, false);
+        AddManagedAssignment(server, "scr_small_rotation", referenced);
+        await context.SaveChangesAsync();
+
+        var result = (await ((IMapRotationsApi)new MapRotationsController(context)).GetPublicServerRotations()).Result!.Data!;
+        var map = Assert.Single(Assert.Single(Assert.Single(result.Servers).ManagedVariants).Maps);
+        Assert.Equal(referenced.MapId, map.MapId);
+        Assert.Equal((0, 3, 0, 1), (map.Likes, map.Dislikes, map.ServerLikes, map.ServerDislikes));
+    }
+
+    [Fact]
+    public async Task Rotations_ExcludeAmbiguousStaleInvalidAndOtherGameVariants_WithoutChangingSingleRotation()
+    {
+        var server = Server(GameType.CallOfDuty5);
+        var other = Server(GameType.CallOfDuty4);
+        var map = Map("mp_valid", GameType.CallOfDuty5);
+        var wrongMap = Map("mp_wrong", GameType.CallOfDuty4);
+        var normal = AddManagedAssignment(server, "sv_maprotation", map);
+        AddManagedAssignment(server, "scr_small_rotation", map);
+        AddManagedAssignment(server, "SCR_SMALL_ROTATION", map);
+        AddManagedAssignment(server, "scr_med_rotation", map).ActivatedVersion = 0;
+        AddManagedAssignment(server, "scr_large_rotation", wrongMap);
+        AddManagedAssignment(other, "scr_small_rotation", wrongMap);
+        await context.SaveChangesAsync();
+
+        var api = (IMapRotationsApi)new MapRotationsController(context);
+        var result = (await api.GetPublicServerRotations()).Result!.Data!;
+        var projected = Assert.Single(result.Servers, s => s.GameServerId == server.GameServerId);
+        Assert.True(projected.IsAvailable);
+        Assert.Equal(normal.MapRotationServerAssignmentId, projected.MapRotationServerAssignmentId);
+        Assert.Equal(RotationSource.PortalManaged, projected.Source);
+        Assert.Single(projected.Maps);
+        Assert.Empty(projected.ManagedVariants);
+        Assert.Empty(Assert.Single(result.Servers, s => s.GameServerId == other.GameServerId).ManagedVariants);
+    }
+
+    [Theory]
+    [InlineData("inactive")]
+    [InlineData("unassigned")]
+    [InlineData("removed")]
+    [InlineData("staleDeployment")]
+    [InlineData("staleActivation")]
+    [InlineData("observed")]
+    public async Task Rotations_DoNotExposeUnappliedVariants(string state)
+    {
+        var server = Server(GameType.CallOfDuty5);
+        var assignment = AddManagedAssignment(server, "scr_small_rotation", Map("mp_test", GameType.CallOfDuty5));
+        switch (state)
+        {
+            case "inactive": assignment.ActivationState = (int)ActivationState.Inactive; break;
+            case "unassigned": assignment.UnassignedAt = now; break;
+            case "removed": assignment.DeploymentState = (int)DeploymentState.Removed; break;
+            case "staleDeployment": assignment.DeployedVersion = 0; break;
+            case "staleActivation": assignment.ActivatedVersion = 0; break;
+            case "observed": assignment.Source = (int)RotationSource.ServerObserved; break;
+        }
+        await context.SaveChangesAsync();
+
+        var result = (await ((IMapRotationsApi)new MapRotationsController(context)).GetPublicServerRotations()).Result!.Data!;
+        Assert.Empty(Assert.Single(result.Servers).ManagedVariants);
+    }
+
+    private MapRotationServerAssignment AddManagedAssignment(GameServer server, string variable, params Map[] maps)
+    {
+        var rotation = new MapRotation
+        {
+            MapRotationId = Guid.NewGuid(),
+            GameType = server.GameType,
+            Title = variable,
+            GameMode = "war",
+            Version = 1,
+            CreatedAt = now,
+            UpdatedAt = now,
+            MapRotationMaps = maps.Select((map, index) => new MapRotationMap
+            {
+                MapRotationMapId = Guid.NewGuid(),
+                Map = map,
+                SortOrder = index,
+                GameMode = index == 1 ? "dm" : null
+            }).ToList()
+        };
+        var assignment = new MapRotationServerAssignment
+        {
+            MapRotationServerAssignmentId = Guid.NewGuid(),
+            MapRotation = rotation,
+            GameServer = server,
+            ConfigVariableName = variable,
+            DeploymentState = (int)DeploymentState.Synced,
+            ActivationState = (int)ActivationState.Active,
+            DeployedVersion = 1,
+            ActivatedVersion = 1,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        context.MapRotationServerAssignments.Add(assignment);
+        return assignment;
+    }
+
     private GameServer Server(GameType type, bool listed = true)
     {
         var server = new GameServer
