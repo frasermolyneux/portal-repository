@@ -75,10 +75,19 @@ updates reject `NotApplicable`. A copied snapshot can become a *new* managed
 rotation via ordinary create, not by changing its ownership.
 
 Hourly collectors submit observations; daily callers invoke
-`DELETE /v1.0/map-rotations/observed/unassigned` (`ApiResponse`, no payload).
+`DELETE /v1.0/map-rotations/observed/unassigned` (HTTP 200 with a JSON
+`ApiResponse` envelope, no `data` payload), including when no rows are eligible.
+The V1 typed client's non-generic `ApiResult` must contain that envelope without
+errors; HTTP 200 alone does not establish a successful client result. The host
+explicitly serializes the result because MX.Api.Web.Extensions 2.3.89's
+non-generic `ToHttpResult` drops it, and MX.Api.Client 2.3.89/2.3.101 reports
+an empty DELETE response as `NullContent`.
 It deletes only observed rotations without current assignments, managed references
 or assignment operations, explicitly removing their map-entry/old-assignment FKs.
 Assigned observed snapshots, all managed rotations and catalogue maps are retained.
+Cleanup runs in a serializable transaction inside EF's execution strategy. A
+deadlock can roll back one attempt before a retry commits; correlate the final
+HTTP/client result before treating an attempt-level exception as overall failure.
 Neither operation accesses server files. Map-file cleanup consumers must query both
 sources and protect maps in current observed as well as applicable managed rotations.
 
