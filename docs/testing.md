@@ -10,6 +10,10 @@ explicit empty snapshots and the removal of history fallback.
 catalogue deduplication, cleanup and lost-commit acknowledgement retries against
 isolated SQL Server. `MapRotationsTests` exercises HTTP serialization; client and
 testing-package suites cover source-filtered reads and observed lifecycle guards.
+`ObservedRotationCleanupTests` runs the real V1 typed client through RestSharp
+against the current HTTP host, checking the JSON success envelope for both
+deletion and no-op cleanup. It detects the empty-200/`NullContent` mismatch that
+controller-only assertions cannot.
 
 `FakeMapRotationsApi.SetEffectiveServerRotation` supplies explicit effective
 responses for private-server consumers. Observation calls simulate source ownership,
