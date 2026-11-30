@@ -1858,6 +1858,7 @@ public sealed class PlaytimeController : ControllerBase, IPlaytimeApi
                         x.Outcome == (byte)PlaytimeObservationOutcome.Accepted)
             .OrderByDescending(x => x.EventUtc)
             .ThenByDescending(x => x.ProducerSequence)
+            .Select(x => new { x.EventUtc, x.ProducerEpoch, x.ProducerSequence })
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
