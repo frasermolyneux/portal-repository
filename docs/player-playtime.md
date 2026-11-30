@@ -15,6 +15,40 @@ The API logs a structured warning for Complete rosters that are superseded, iden
 
 Expired retained roster payloads are cleared in batches of up to 250 per server per sweep. A backlog can therefore remain stored beyond its correction deadline until later sweeps; that deadline still governs replay eligibility.
 
+## Latest-roster SQL access path
+
+The stale-roster check reads only `EventUtc`, `ProducerEpoch` and
+`ProducerSequence`, preserving its existing descending timestamp/sequence ordering.
+`IX_PlaytimeObservation_LatestRoster` covers those fields for accepted server-roster
+observations only (`Kind = 4`, `Outcome = 1`), with `ServerId` as its leading key.
+It does not include roster JSON or change the correction, replay, transaction or
+application-lock rules. Existing observation indexes remain in place.
+
+The 2026-11-29 22:00-23:00 UTC Query Store interval attributed 956 regular
+executions / 6,431.8 cumulative seconds and 13 approximately 180-second aborts
+to the previous full-entity latest-roster query (plan 2871). Its regular
+executions averaged 14,119.8 logical reads; the stored plan used a clustered
+scan and sort, and Buffer IO dominated recorded waits. These overlapping
+statement totals are not request durations or unique event counts. A bounded
+read-only diagnostic over 209,802 production observations found that narrowing
+the projection alone still scanned all rows, so the index is required as well.
+The expiry-sweeper lookup separately had one approximately 180-second abort;
+this latest-roster change does not remediate that access path.
+
+`PlaytimeQuerySqlTests` applies the authoritative index DDL in a private SQL
+database, checks the actual controller query's covered seek, ordering and duplicate
+replay, compares logical reads with the former full-entity query, and records
+index storage and rolled-back insert logging. CI preserves the synthetic plans
+and measurements in `playtime-sql-evidence`.
+
+Roll out through the normal DACPAC-before-host workflow, not an ad hoc production
+index operation. Building the index scans existing observations and consumes
+I/O, storage and potentially blocking time; accepted-roster inserts maintain an
+additional index. Review isolated measurements and the SQL deployment plan before
+release. Do not equate an isolated read reduction with a production latency or
+failure-rate improvement: compare the same request/SQL metrics after deployment.
+Lock holders behind the observed application-lock timeouts remain unproven.
+
 Coverage counters require a nonempty `Coverage.ProducerEpoch` matching the observation's `ProducerEpoch`, a `Coverage.ReportedUtc`, and nonnegative counters. The epoch and report timestamp are immutable on replay. Reports expose the latest producer-provided report or publish timestamp, which is not necessarily the counter capture time or repository receipt time.
 
 Player deletion coordinates with concurrent playtime ingestion for the player's game, including servers created during deletion. It redacts retained observations; it does not prevent later unresolved events from carrying the same game-player identifier.
