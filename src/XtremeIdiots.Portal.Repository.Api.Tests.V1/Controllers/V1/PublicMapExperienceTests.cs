@@ -318,6 +318,35 @@ public sealed class PublicMapExperienceTests : IDisposable
     }
 
     [Fact]
+    public async Task Rotations_VariantUsesReferencedCod5MapWhenNamesMatch()
+    {
+        var server = Server(GameType.CallOfDuty5);
+        var first = new Map
+        {
+            MapId = Guid.Parse("00000000-0000-0000-0000-000000000001"),
+            MapName = "mp_shared",
+            GameType = (int)GameType.CallOfDuty5,
+            TotalLikes = 9
+        };
+        var referenced = new Map
+        {
+            MapId = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff"),
+            MapName = "mp_shared",
+            GameType = (int)GameType.CallOfDuty5,
+            TotalDislikes = 3
+        };
+        context.Maps.AddRange(first, referenced);
+        Vote(referenced, server, false);
+        AddManagedAssignment(server, "scr_small_rotation", referenced);
+        await context.SaveChangesAsync();
+
+        var result = (await ((IMapRotationsApi)new MapRotationsController(context)).GetPublicServerRotations()).Result!.Data!;
+        var map = Assert.Single(Assert.Single(Assert.Single(result.Servers).ManagedVariants).Maps);
+        Assert.Equal(referenced.MapId, map.MapId);
+        Assert.Equal((0, 3, 0, 1), (map.Likes, map.Dislikes, map.ServerLikes, map.ServerDislikes));
+    }
+
+    [Fact]
     public async Task Rotations_ExcludeAmbiguousStaleInvalidAndOtherGameVariants_WithoutChangingSingleRotation()
     {
         var server = Server(GameType.CallOfDuty5);

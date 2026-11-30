@@ -53,13 +53,14 @@ internal static class EffectiveRotationResolver
             {
                 assignment = null;
             }
-            List<PublicRotationMapDto> ProjectMaps(MapRotationServerAssignment selected)
+            List<PublicRotationMapDto> ProjectMaps(MapRotationServerAssignment selected, bool useReferencedMap = false)
             {
                 var maps = new List<PublicRotationMapDto>();
                 foreach (var entry in selected.MapRotation.MapRotationMaps.OrderBy(m => m.SortOrder))
                 {
                     var name = entry.MapName ?? entry.Map.MapName!;
-                    var map = lookup.GetValueOrDefault((family, entry.Map.MapName!.ToUpperInvariant())) ?? entry.Map;
+                    var map = useReferencedMap ? entry.Map
+                        : lookup.GetValueOrDefault((family, entry.Map.MapName!.ToUpperInvariant())) ?? entry.Map;
                     var counts = voteLookup.GetValueOrDefault((server.GameServerId,
                         family == (int)GameType.CallOfDuty4 ? Guid.Empty : map.MapId, family, entry.Map.MapName!.ToUpperInvariant()));
                     maps.Add(new()
@@ -97,7 +98,7 @@ internal static class EffectiveRotationResolver
                         MapRotationServerAssignmentId = variant.MapRotationServerAssignmentId,
                         RotationTitle = variant.MapRotation.Title,
                         ConfigVariableName = variant.ConfigVariableName!,
-                        Maps = ProjectMaps(variant)
+                        Maps = ProjectMaps(variant, useReferencedMap: true)
                     });
                 }
             }
