@@ -19,6 +19,7 @@ namespace XtremeIdiots.Portal.Repository.Abstractions.Constants.V1
         public const string EntityIdMismatch = "ENTITY_ID_MISMATCH";
         public const string MissingEntityId = "MISSING_ENTITY_ID";
         public const string InvalidTagHtml = "INVALID_TAG_HTML";
+        public const string RuleExecutionStaleVersion = "RULE_EXECUTION_STALE_VERSION";
 
         // Deserialization Errors
         public const string DeserializationError = "DESERIALIZATION_ERROR";

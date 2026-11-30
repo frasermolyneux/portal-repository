@@ -87,6 +87,17 @@ public class YourService
 - `client.ApiHealth.V1` - Health check endpoint
 - `client.ApiInfo.V1` - Build/version info endpoint
 
+## Rule execution progress conflicts
+
+`RuleExecutions.V1.UpdateProgress` does not retry an identical stale progress mutation when the
+provider returns HTTP 409 with exactly one structured error whose code is
+`RULE_EXECUTION_STALE_VERSION`. It still throws `ApiHttpRequestException` with HTTP 409 and the
+error envelope, so callers can reread the execution and apply their existing reconciliation.
+
+Other operations keep their default retries. Progress conflicts from older providers, lock
+contention, unknown or malformed reasons, and 429/5xx responses also retain default retries.
+Deploy the provider support before adopting this typed-client behavior in consumers.
+
 ## Migration from Legacy Client
 
 If you're migrating from the legacy `XtremeIdiots.Portal.Repository.Api.Client.V1`, update your code as follows:
