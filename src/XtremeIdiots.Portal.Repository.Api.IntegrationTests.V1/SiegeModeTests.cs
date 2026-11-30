@@ -260,10 +260,10 @@ public class SiegeModeTests(CustomWebApplicationFactory factory) : IClassFixture
     [Theory]
     [InlineData("null")]
     [InlineData("{}")]
-    [InlineData("{\"gameServerIds\":null}")]
-    [InlineData("{\"gameServerIds\":[]}")]
-    [InlineData("{\"gameServerIds\":[\"00000000-0000-0000-0000-000000000000\"]}")]
-    [InlineData("{\"gameServerIds\":[\"not-a-guid\"]}")]
+    [InlineData(/*lang=json,strict*/ """{"gameServerIds":null}""")]
+    [InlineData(/*lang=json,strict*/ """{"gameServerIds":[]}""")]
+    [InlineData(/*lang=json,strict*/ """{"gameServerIds":["00000000-0000-0000-0000-000000000000"]}""")]
+    [InlineData(/*lang=json,strict*/ """{"gameServerIds":["not-a-guid"]}""")]
     public async Task CurrentSessions_RejectsInvalidHttpScope(string body)
     {
         using var client = factory.CreateClient();
