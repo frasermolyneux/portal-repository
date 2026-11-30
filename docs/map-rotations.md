@@ -51,6 +51,19 @@ rotation/assignment IDs and observation time are included. The compatibility
 `IsObservedHistory` property remains false: recent play history is not a current
 rotation. Historical stats and analytics are not deleted.
 
+For CoD5, both effective and public-list responses additionally expose
+`ManagedVariants` for the separately configured `scr_small_rotation`,
+`scr_med_rotation` and `scr_large_rotation` slots, in that order. A slot is
+included only when its active managed assignment is unambiguous, synced at the
+current deployed and activated version, and has valid maps. Inactive historical
+assignments do not compete; duplicate active assignments make that slot
+unavailable. Each variant carries its rotation and assignment IDs, title,
+configuration variable, and ordered maps with duplicates and per-entry modes.
+These are configured variants, not a claim about which is currently playing.
+Existing `IsAvailable`, `Source` and `Maps` retain their single-effective-rotation
+semantics; a server can have variants even when its effective rotation is
+unavailable. Consumers must select a variant explicitly for a variant map pack.
+
 ## Management and cleanup boundaries
 
 Existing list methods default to managed-only data. The new `GetServerAssignments`

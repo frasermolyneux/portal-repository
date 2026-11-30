@@ -8,6 +8,8 @@ namespace XtremeIdiots.Portal.Repository.Api.V1.Services;
 
 internal static class EffectiveRotationResolver
 {
+    private static readonly string[] Cod5VariantVariables = ["scr_small_rotation", "scr_med_rotation", "scr_large_rotation"];
+
     public static async Task<List<PublicServerRotationDto>> ResolveAsync(
         PortalDbContext context, IReadOnlyList<GameServer> servers, CancellationToken cancellationToken)
     {
@@ -51,10 +53,10 @@ internal static class EffectiveRotationResolver
             {
                 assignment = null;
             }
-            var maps = new List<PublicRotationMapDto>();
-            if (assignment != null)
+            List<PublicRotationMapDto> ProjectMaps(MapRotationServerAssignment selected)
             {
-                foreach (var entry in assignment.MapRotation.MapRotationMaps.OrderBy(m => m.SortOrder))
+                var maps = new List<PublicRotationMapDto>();
+                foreach (var entry in selected.MapRotation.MapRotationMaps.OrderBy(m => m.SortOrder))
                 {
                     var name = entry.MapName ?? entry.Map.MapName!;
                     var map = lookup.GetValueOrDefault((family, entry.Map.MapName!.ToUpperInvariant())) ?? entry.Map;
@@ -64,12 +66,38 @@ internal static class EffectiveRotationResolver
                     {
                         MapId = map.MapId,
                         MapName = name,
-                        GameMode = entry.GameMode ?? (assignment.MapRotation.GameMode.Length == 0 ? null : assignment.MapRotation.GameMode),
+                        GameMode = entry.GameMode ?? (selected.MapRotation.GameMode.Length == 0 ? null : selected.MapRotation.GameMode),
                         MapImageUri = map.MapImageUri,
                         Likes = map.TotalLikes,
                         Dislikes = map.TotalDislikes,
                         ServerLikes = counts?.Likes ?? 0,
                         ServerDislikes = counts?.Dislikes ?? 0
+                    });
+                }
+                return maps;
+            }
+            var variants = new List<PublicManagedRotationVariantDto>();
+            if ((GameType)server.GameType == GameType.CallOfDuty5)
+            {
+                foreach (var variable in Cod5VariantVariables)
+                {
+                    var matching = assignments.Where(a => a.GameServerId == server.GameServerId
+                        && a.Source == (int)RotationSource.PortalManaged
+                        && a.MapRotation.Source == (int)RotationSource.PortalManaged
+                        && a.ActivationState == (int)ActivationState.Active
+                        && string.Equals(a.ConfigVariableName, variable, StringComparison.OrdinalIgnoreCase)).ToList();
+                    if (matching.Count != 1 || !IsApplied(matching[0]) || !HasValidMaps(matching[0], server))
+                    {
+                        continue;
+                    }
+                    var variant = matching[0];
+                    variants.Add(new()
+                    {
+                        MapRotationId = variant.MapRotationId,
+                        MapRotationServerAssignmentId = variant.MapRotationServerAssignmentId,
+                        RotationTitle = variant.MapRotation.Title,
+                        ConfigVariableName = variant.ConfigVariableName!,
+                        Maps = ProjectMaps(variant)
                     });
                 }
             }
@@ -85,7 +113,8 @@ internal static class EffectiveRotationResolver
                 ObservedAt = assignment?.ObservedAt,
                 IsAvailable = assignment != null,
                 IsObservedHistory = false,
-                Maps = maps
+                Maps = assignment == null ? [] : ProjectMaps(assignment),
+                ManagedVariants = variants
             });
         }
         return results;
