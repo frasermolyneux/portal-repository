@@ -15,8 +15,8 @@ CREATE TABLE [dbo].[RuleChatEvaluations]
     CONSTRAINT [PK_RuleChatEvaluations] PRIMARY KEY CLUSTERED ([AttemptId]),
     CONSTRAINT [FK_RuleChatEvaluations_GameServers] FOREIGN KEY ([GameServerId]) REFERENCES [dbo].[GameServers]([GameServerId]),
     CONSTRAINT [FK_RuleChatEvaluations_Players] FOREIGN KEY ([PlayerId]) REFERENCES [dbo].[Players]([PlayerId]) ON DELETE CASCADE,
-    CONSTRAINT [CK_RuleChatEvaluations_Mode] CHECK ([Mode] IN (N'Enforce', N'DryRun')),
-    CONSTRAINT [CK_RuleChatEvaluations_MatchStatus] CHECK ([MatchStatus] IN (N'Unknown', N'Matched', N'NoMatch'))
+    CONSTRAINT [CK_RuleChatEvaluations_Mode] CHECK (([Mode] = N'DryRun' OR [Mode] = N'Enforce')),
+    CONSTRAINT [CK_RuleChatEvaluations_MatchStatus] CHECK (([MatchStatus] = N'NoMatch' OR [MatchStatus] = N'Matched' OR [MatchStatus] = N'Unknown'))
 );
 GO
 CREATE INDEX [IX_RuleChatEvaluations_Server_Feature_Time]

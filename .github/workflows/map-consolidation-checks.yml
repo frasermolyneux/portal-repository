@@ -5,11 +5,12 @@ on:
     paths:
       - "maintenance/Consolidate-Cod4Maps.sql"
       - "maintenance/Test-ConsolidateCod4Maps.ps1"
+      - "maintenance/Test-CheckConstraintDeployment.ps1"
       - "src/XtremeIdiots.Portal.Repository.Api.V1/**"
       - "src/XtremeIdiots.Portal.Repository.Api.Tests.V1/MapCatalogueConcurrencyTests.cs"
       - "src/XtremeIdiots.Portal.Repository.Api.Tests.V1/ObservedRotationConcurrencyTests.cs"
       - "src/XtremeIdiots.Portal.Repository.Api.Tests.V1/Controllers/V1/PlaytimeQuerySqlTests.cs"
-      - "src/XtremeIdiots.Portal.Repository.Database/dbo/Tables/PlaytimeObservation.sql"
+      - "src/XtremeIdiots.Portal.Repository.Database/**"
       - "src/XtremeIdiots.Portal.Repository.Api.Tests.V1/RuleOccurrenceConcurrencyTests.cs"
       - "src/XtremeIdiots.Portal.Repository.Api.Tests.V1/Controllers/V1/RuleExecutionsEvidenceConcurrencyTests.cs"
       - "src/XtremeIdiots.Portal.Repository.Api.Tests.V1/Controllers/V1/RuleChatEvaluationTests.cs"
@@ -25,7 +26,7 @@ permissions:
 jobs:
   validate-migration:
     runs-on: windows-2022
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,6 +42,13 @@ jobs:
       - name: Validate migration against isolated LocalDB fixtures
         shell: pwsh
         run: .\maintenance\Test-ConsolidateCod4Maps.ps1
+      - name: Validate repeat CHECK constraint deployments
+        if: success() || failure()
+        shell: pwsh
+        run: |
+          dotnet tool install microsoft.sqlpackage --version 170.6.60 --tool-path "$env:RUNNER_TEMP\sqlpackage"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\maintenance\Test-CheckConstraintDeployment.ps1 -SqlPackage "$env:RUNNER_TEMP\sqlpackage\sqlpackage.exe"
       - name: Validate SQL Server concurrency scenarios
         if: success() || failure()
         shell: pwsh

@@ -1,5 +1,22 @@
 # Testing with the Repository API Client
 
+## CHECK constraint deployment stability
+
+SQL Server expands CHECK predicates using `IN` into reversed `OR` expressions.
+SqlPackage 170.6.60 treats these as different models and can repeatedly drop,
+recreate and validate otherwise unchanged constraints. Keep these equivalent
+predicates in their SQL Server-normalized form; do not suppress CHECK differences
+or disable validation to avoid churn.
+
+`maintenance\Test-CheckConstraintDeployment.ps1` builds the actual table models
+in a temporary project, excluding Azure-only deployment scripts and full-text
+objects, and publishes them to a uniquely named LocalDB database. It checks that
+the constraints are trusted, an unchanged redeployment reports no CHECK changes,
+and an intentionally changed predicate is detected. The SQL checks workflow
+runs it when database source changes. Pre/post-deployment scripts still execute
+during real publishes even when the schema report has no operations; review
+their effects and the live deployment plan before a production release.
+
 ## Map rotation observation
 
 [Rotation contracts and lifecycle boundaries](map-rotations.md) describe the V1
