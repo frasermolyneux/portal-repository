@@ -105,7 +105,7 @@ public class PlaytimeQuerySqlTests(ITestOutputHelper output)
                 var replay = await api.BatchObservations(new PlaytimeObservationBatchDto { Observations = [observation] });
                 Assert.Equal(PlaytimeObservationOutcome.Duplicate, replay.Result!.Data!.Items.Single().Outcome);
             }
-            output.WriteLine($"50,000 synthetic rows; 1,000-row rolled-back insert log bytes before={baselineWrite}, after={candidateWrite}");
+            output.WriteLine($"{rows.Rows.Count} synthetic rows; 1,000-row rolled-back insert log bytes before={baselineWrite}, after={candidateWrite}");
             await using var size = connection.CreateCommand();
             size.CommandText = $"SELECT SUM(used_page_count) * 8 FROM sys.dm_db_partition_stats WHERE object_id = OBJECT_ID('dbo.PlaytimeObservation') AND index_id = INDEXPROPERTY(OBJECT_ID('dbo.PlaytimeObservation'), '{IndexName}', 'IndexId')";
             output.WriteLine($"Filtered latest-roster index KiB={await size.ExecuteScalarAsync()}");
@@ -133,6 +133,18 @@ public class PlaytimeQuerySqlTests(ITestOutputHelper output)
             rows.Rows.Add(Guid.NewGuid(), servers[server].GameServerId, 2, kind,
                 now.AddSeconds(-20 - i / 2), now, (byte)3, (long)i,
                 "[]" + new string(' ', 512), new byte[32], (byte)(i % 7 == 0 ? 3 : 1), false);
+        }
+        foreach (var server in servers.Take(2))
+        {
+            foreach (var sequence in new long[] { 100_001, 100_002 })
+            {
+                rows.Rows.Add(Guid.NewGuid(), server.GameServerId, 2, (byte)4,
+                    now.AddSeconds(-10), now, (byte)3, sequence, "[]", new byte[32], (byte)1, false);
+            }
+            rows.Rows.Add(Guid.NewGuid(), server.GameServerId, 2, (byte)4,
+                now.AddSeconds(-5), now, (byte)3, 200_000L, "[]", new byte[32], (byte)3, false);
+            rows.Rows.Add(Guid.NewGuid(), server.GameServerId, 2, (byte)1,
+                now.AddSeconds(-5), now, (byte)3, 200_001L, "[]", new byte[32], (byte)1, false);
         }
         return rows;
     }

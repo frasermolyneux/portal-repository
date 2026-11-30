@@ -49,6 +49,8 @@ release. Do not equate an isolated read reduction with a production latency or
 failure-rate improvement: compare the same request/SQL metrics after deployment.
 Lock holders behind the observed application-lock timeouts remain unproven.
 
+## Coverage and identity
+
 Coverage counters require a nonempty `Coverage.ProducerEpoch` matching the observation's `ProducerEpoch`, a `Coverage.ReportedUtc`, and nonnegative counters. The epoch and report timestamp are immutable on replay. Reports expose the latest producer-provided report or publish timestamp, which is not necessarily the counter capture time or repository receipt time.
 
 Player deletion coordinates with concurrent playtime ingestion for the player's game, including servers created during deletion. It redacts retained observations; it does not prevent later unresolved events from carrying the same game-player identifier.
