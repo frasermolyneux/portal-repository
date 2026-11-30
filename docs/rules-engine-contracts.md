@@ -147,6 +147,13 @@ IP-resolution trigger or configuration revision on the same connection. The dura
 is keyed by game-server ID, connection ID, feature ID, and optional Siege session ID. Repeated starts
 return the original frozen trigger/rules and cursor, even when the observation occurrence or current
 configuration changes; a different runtime/player/slot identity for that connection conflicts.
+Execution-start validation failures return HTTP 400 with the established `ApiResponse` error
+envelope, code `INVALID_REQUEST`, and a fixed field-specific message. The same message is logged
+at Warning as `ValidationReason` on the correlated Repository request. These diagnostics do not
+include submitted player identities, IP addresses, frozen rules, or waiting-reason values.
+Coordination timing remains relative to `Trigger.OccurredAtUtc`: due time is within 0-60 seconds,
+expiry is strictly after due time and no more than 900 seconds after occurrence. A welcome
+execution requires `player.connected`; validation does not permit starting it on `player.ip-resolved`.
 Frozen trigger/rules, decision, and execution cursor are stored before an action is claimed. A pending
 remote result blocks only its feature execution until correlated outcome continuation.
 

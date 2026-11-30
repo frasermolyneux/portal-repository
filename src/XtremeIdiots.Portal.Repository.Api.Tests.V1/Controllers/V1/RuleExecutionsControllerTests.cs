@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Moq;
 using Xunit;
 using XtremeIdiots.Portal.Repository.Abstractions.Constants.V1;
 using XtremeIdiots.Portal.Repository.Abstractions.Interfaces.V1;
@@ -14,6 +16,92 @@ namespace XtremeIdiots.Portal.Repository.Api.Tests.V1.Controllers.V1;
 
 public sealed partial class RuleExecutionsControllerTests
 {
+    [Theory]
+    [InlineData("runtime", "Trigger.Runtime")]
+    [InlineData("frozen-rules", "FrozenRulesJson")]
+    [InlineData("coordination", "Coordination")]
+    [InlineData("welcome-trigger", "welcome-messages")]
+    [InlineData("observation", "ObservationId")]
+    public async Task StartExecution_ReportsSafeValidationReasonWithoutPersisting(string invalidField, string expectedField)
+    {
+        using var context = DbContextHelper.CreateInMemoryContext();
+        var logger = new Mock<ILogger<RuleExecutionsController>>();
+        var api = (IRuleExecutionsApi)new RuleExecutionsController(context, logger.Object);
+        var serverId = Guid.NewGuid();
+        var start = StartRequest(serverId, Guid.NewGuid());
+        start = start with
+        {
+            Trigger = start.Trigger with { PlayerGuid = "private-player-marker", PlayerIpAddress = "private-ip-marker" }
+        };
+        start = invalidField switch
+        {
+            "runtime" => start with { Trigger = start.Trigger with { Runtime = null } },
+            "frozen-rules" => start with { FrozenRulesJson = "private-rules-marker" },
+            "coordination" => start with
+            {
+                Coordination = new()
+                {
+                    DueAtUtc = start.Trigger.OccurredAtUtc.AddSeconds(61),
+                    ExpiresAtUtc = start.Trigger.OccurredAtUtc.AddSeconds(120),
+                    WaitingReason = "private-waiting-marker"
+                }
+            },
+            "welcome-trigger" => start with
+            {
+                FeatureId = "welcome-messages",
+                Trigger = start.Trigger with { TriggerId = "player.ip-resolved" }
+            },
+            "observation" => start with { Trigger = start.Trigger with { ObservationId = Guid.Empty } },
+            _ => throw new ArgumentOutOfRangeException(nameof(invalidField))
+        };
+
+        var result = await api.StartExecution(serverId, start);
+
+        Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
+        var error = Assert.Single(result.Result!.Errors!);
+        Assert.Equal(ApiErrorCodes.InvalidRequest, error.Code);
+        Assert.Contains(expectedField, error.Message);
+        Assert.Empty(context.RuleFeatureExecutions);
+        var log = Assert.Single(logger.Invocations, invocation => invocation.Method.Name == nameof(ILogger.Log));
+        Assert.Equal(LogLevel.Warning, log.Arguments[0]);
+        var state = Assert.IsAssignableFrom<IEnumerable<KeyValuePair<string, object?>>>(log.Arguments[2]);
+        Assert.Equal(error.Message, Assert.Single(state, item => item.Key == "ValidationReason").Value);
+        var diagnostics = $"{error.Message} {log.Arguments[2]}";
+        Assert.DoesNotContain("private-", diagnostics);
+    }
+
+    [Theory]
+    [InlineData(-1, 120, false)]
+    [InlineData(0, 120, true)]
+    [InlineData(60, 900, true)]
+    [InlineData(61, 120, false)]
+    [InlineData(0, 0, false)]
+    [InlineData(0, 901, false)]
+    public async Task StartExecution_PreservesCoordinationTimeBounds(int dueSeconds, int expirySeconds, bool valid)
+    {
+        using var context = DbContextHelper.CreateInMemoryContext();
+        var serverId = await AddServer(context);
+        var api = (IRuleExecutionsApi)new RuleExecutionsController(context);
+        var start = StartRequest(serverId, Guid.NewGuid());
+        start = start with
+        {
+            Coordination = new()
+            {
+                DueAtUtc = start.Trigger.OccurredAtUtc.AddSeconds(dueSeconds),
+                ExpiresAtUtc = start.Trigger.OccurredAtUtc.AddSeconds(expirySeconds)
+            }
+        };
+
+        var result = await api.StartExecution(serverId, start);
+
+        Assert.Equal(valid ? HttpStatusCode.Created : HttpStatusCode.BadRequest, result.StatusCode);
+        if (!valid)
+        {
+            Assert.Contains("Coordination", Assert.Single(result.Result!.Errors!).Message);
+            Assert.Empty(context.RuleFeatureExecutions);
+        }
+    }
+
     [Fact]
     public async Task SearchRuleActions_FiltersWithinAuthorizedServerScopeAndReturnsAuditFields()
     {
