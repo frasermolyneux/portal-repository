@@ -22,6 +22,9 @@ public sealed class SiegeModeApi(
     public Task<ApiResult<SiegeSessionDto>> GetCurrentSession(Guid gameServerId, CancellationToken cancellationToken = default) =>
         Send<SiegeSessionDto>($"v1/game-servers/{gameServerId}/siege-sessions/current", Method.Get, null, cancellationToken);
 
+    public Task<ApiResult<CollectionModel<SiegeSessionDto>>> GetCurrentSessions(CurrentSiegeSessionsQueryDto request, CancellationToken cancellationToken = default) =>
+        Send<CollectionModel<SiegeSessionDto>>("v1/siege-sessions/current", Method.Post, request, cancellationToken);
+
     public Task<ApiResult<CollectionModel<SiegeSessionDto>>> GetSessions(Guid gameServerId, int skipEntries, int takeEntries, CancellationToken cancellationToken = default) =>
         SendPage<SiegeSessionDto>($"v1/game-servers/{gameServerId}/siege-sessions", skipEntries, takeEntries, cancellationToken);
 

@@ -1,7 +1,9 @@
+using System.Data.Common;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using MX.Api.Abstractions;
 using XtremeIdiots.Portal.Repository.Abstractions.Interfaces.V1;
@@ -19,6 +21,87 @@ namespace XtremeIdiots.Portal.Repository.Api.Tests.V1;
 [Collection("SqlServer")]
 public sealed class SiegeModeConcurrencyTests
 {
+    [Fact]
+    public Task CurrentSessions_UsesOneScopedSqlQuery() =>
+        SqlServerTestDatabase.RunAsync(async connectionString =>
+        {
+            var options = new DbContextOptionsBuilder<PortalDbContext>().UseSqlServer(connectionString).Options;
+            await using var setup = new PortalDbContext(options);
+            var now = DateTime.UtcNow;
+            var servers = Enumerable.Range(0, 8).Select(i => new GameServer
+            {
+                GameServerId = Guid.NewGuid(),
+                Title = $"Server {i}",
+                Hostname = "test",
+                GameType = 1
+            }).ToArray();
+            servers[4].Deleted = true;
+            setup.GameServers.AddRange(servers);
+            for (var i = 0; i < 7; i++)
+            {
+                setup.SiegeSessions.Add(new SiegeSession
+                {
+                    SessionId = Guid.NewGuid(),
+                    GameServerId = servers[i].GameServerId,
+                    GameType = i == 5 ? 2 : 1,
+                    StartedBy = "admin",
+                    StartedAtUtc = now.AddHours(-1),
+                    ExpiresAtUtc = i == 2 ? now.AddMinutes(-1) : now.AddHours(1),
+                    EndedAtUtc = i == 3 ? now.AddMinutes(-1) : null,
+                    SettingsJson = "{}",
+                    Mode = i == 1 ? "DryRun" : "Enforce"
+                });
+            }
+            await setup.SaveChangesAsync();
+            var capture = new CurrentSessionCommands();
+            var readOptions = new DbContextOptionsBuilder<PortalDbContext>().UseSqlServer(connectionString)
+                .AddInterceptors(capture).Options;
+            await using var context = new PortalDbContext(readOptions);
+            var controller = new SiegeModeController(context);
+            var scope = Enumerable.Range(0, 1000).Select(_ => Guid.NewGuid()).ToArray();
+            for (var i = 0; i < 6; i++)
+            {
+                scope[i] = servers[i].GameServerId;
+            }
+            scope[6] = servers[7].GameServerId;
+            using var cancellation = new CancellationTokenSource();
+            var result = Assert.IsAssignableFrom<ObjectResult>(await controller.GetCurrentSessions(
+                new() { GameServerIds = scope }, cancellation.Token));
+            var items = Assert.IsType<ApiResponse<CollectionModel<SiegeSessionDto>>>(result.Value).Data!.Items!;
+            Assert.Equal(servers.Take(2).Select(s => s.GameServerId).Order(), items.Select(s => s.GameServerId).Order());
+            Assert.Single(capture.Text);
+            Assert.Equal(cancellation.Token, capture.CancellationToken);
+            Assert.Empty(context.ChangeTracker.Entries());
+
+            capture.Text.Clear();
+            Assert.Equal(400, Assert.IsAssignableFrom<IStatusCodeActionResult>(
+                await controller.GetCurrentSessions(new())).StatusCode);
+            Assert.Empty(capture.Text);
+
+            capture.Fail = true;
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                controller.GetCurrentSessions(new() { GameServerIds = scope }));
+        });
+
+    private sealed class CurrentSessionCommands : DbCommandInterceptor
+    {
+        public List<string> Text { get; } = [];
+        public CancellationToken CancellationToken { get; private set; }
+        public bool Fail { get; set; }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+            CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            Text.Add(command.CommandText);
+            CancellationToken = cancellationToken;
+            if (Fail)
+            {
+                throw new InvalidOperationException("Simulated current-session SQL failure.");
+            }
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
     [Theory]
     [InlineData(SiegeSessionMode.Enforce)]
     [InlineData(SiegeSessionMode.DryRun)]

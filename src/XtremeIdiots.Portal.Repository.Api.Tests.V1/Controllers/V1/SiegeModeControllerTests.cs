@@ -15,6 +15,108 @@ namespace XtremeIdiots.Portal.Repository.Api.Tests.V1.Controllers.V1;
 
 public sealed class SiegeModeControllerTests
 {
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(1001)]
+    public async Task CurrentSessions_RejectsInvalidScope(int count)
+    {
+        using var context = DbContextHelper.CreateInMemoryContext();
+        var request = new CurrentSiegeSessionsQueryDto
+        {
+            GameServerIds = count < 0 ? null! : Enumerable.Range(0, count).Select(_ => Guid.NewGuid()).ToArray()
+        };
+        var controller = new SiegeModeController(context);
+        var result = await controller.GetCurrentSessions(request);
+        Assert.Equal(400, Assert.IsAssignableFrom<IStatusCodeActionResult>(result).StatusCode);
+        Assert.Equal(400, Assert.IsAssignableFrom<IStatusCodeActionResult>(
+            await controller.GetCurrentSessions(new() { GameServerIds = [Guid.NewGuid(), Guid.Empty] })).StatusCode);
+        Assert.Equal(400, Assert.IsAssignableFrom<IStatusCodeActionResult>(
+            await controller.GetCurrentSessions(null!)).StatusCode);
+    }
+
+    [Fact]
+    public async Task CurrentSessions_MatchesSingleReadsWithoutBroadeningScope()
+    {
+        using var context = DbContextHelper.CreateInMemoryContext();
+        var now = DateTime.UtcNow;
+        var servers = Enumerable.Range(0, 8).Select(i => new GameServer
+        {
+            GameServerId = Guid.NewGuid(),
+            Title = $"Server {i}",
+            Hostname = "localhost",
+            GameType = 1
+        }).ToArray();
+        servers[4].Deleted = true;
+        context.GameServers.AddRange(servers);
+        for (var i = 0; i < 7; i++)
+        {
+            context.SiegeSessions.Add(new SiegeSession
+            {
+                SessionId = Guid.NewGuid(),
+                GameServerId = servers[i].GameServerId,
+                GameType = i == 5 ? 2 : 1,
+                StartedBy = "admin",
+                StartedAtUtc = now.AddHours(-1),
+                ExpiresAtUtc = i == 2 ? now.AddMinutes(-1) : now.AddHours(1),
+                EndedAtUtc = i == 3 ? now.AddMinutes(-1) : null,
+                SettingsJson = "{}",
+                Mode = i == 1 ? "DryRun" : "Enforce"
+            });
+        }
+        await context.SaveChangesAsync();
+        var controller = new SiegeModeController(context);
+        var scope = servers.Where((_, i) => i != 6).Select(s => s.GameServerId).Append(Guid.NewGuid()).ToArray();
+        var items = Payload<CollectionModel<SiegeSessionDto>>(await controller.GetCurrentSessions(
+            new() { GameServerIds = [.. scope, scope[0]] })).Items!.ToArray();
+        Assert.Equal(2, items.Length);
+        foreach (var serverId in scope)
+        {
+            var single = await controller.GetCurrentSession(serverId);
+            if (items.SingleOrDefault(s => s.GameServerId == serverId) is { } item)
+            {
+                Assert.Equal(Payload<SiegeSessionDto>(single), item);
+            }
+            else
+            {
+                Assert.Equal(404, Assert.IsAssignableFrom<IStatusCodeActionResult>(single).StatusCode);
+            }
+        }
+        Assert.Empty(Payload<CollectionModel<SiegeSessionDto>>(await controller.GetCurrentSessions(
+            new() { GameServerIds = [servers[7].GameServerId] })).Items!);
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            controller.GetCurrentSessions(new() { GameServerIds = scope }, cancelled.Token));
+    }
+
+    [Fact]
+    public async Task CurrentSessions_DuplicateCurrentStateFailsLikeSingleRead()
+    {
+        using var context = DbContextHelper.CreateInMemoryContext();
+        var server = new GameServer { GameServerId = Guid.NewGuid(), Title = "Test", Hostname = "localhost" };
+        context.GameServers.Add(server);
+        for (var i = 0; i < 2; i++)
+        {
+            context.SiegeSessions.Add(new SiegeSession
+            {
+                SessionId = Guid.NewGuid(),
+                GameServerId = server.GameServerId,
+                GameType = server.GameType,
+                StartedBy = "admin",
+                StartedAtUtc = DateTime.UtcNow.AddMinutes(-1),
+                ExpiresAtUtc = DateTime.UtcNow.AddHours(1),
+                SettingsJson = "{}",
+                Mode = "Enforce"
+            });
+        }
+        await context.SaveChangesAsync();
+        var controller = new SiegeModeController(context);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => controller.GetCurrentSession(server.GameServerId));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => controller.GetCurrentSessions(
+            new() { GameServerIds = [server.GameServerId] }));
+    }
+
     [Fact]
     public async Task StartSession_RequiresExplicitMode()
     {
@@ -89,6 +191,8 @@ public sealed class SiegeModeControllerTests
         await context.SaveChangesAsync();
 
         Assert.Equal(2, Payload<SiegeSessionDto>(await controller.GetCurrentSession(serverId)).ActionCount);
+        Assert.Equal(2, Assert.Single(Payload<CollectionModel<SiegeSessionDto>>(
+            await controller.GetCurrentSessions(new() { GameServerIds = [serverId] })).Items!).ActionCount);
         Assert.Equal(2, Assert.Single(Payload<CollectionModel<SiegeSessionDto>>(
             await controller.GetSessions(serverId)).Items!).ActionCount);
         Assert.Equal(2, Payload<SiegeSessionDto>(await controller.StartSession(serverId, start)).ActionCount);

@@ -1,6 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Newtonsoft.Json.Linq;
 using XtremeIdiots.Portal.Repository.Abstractions.Constants.V1;
 using XtremeIdiots.Portal.Repository.Abstractions.Models.V1.RulesEngine;
@@ -86,6 +94,11 @@ public class SiegeModeTests(CustomWebApplicationFactory factory) : IClassFixture
         var current = await client.GetAsync($"/v1.0/game-servers/{serverId}/siege-sessions/current");
         Assert.Equal(HttpStatusCode.OK, current.StatusCode);
         Assert.Equal(1, JObject.Parse(await current.Content.ReadAsStringAsync())["data"]!["actionCount"]!.Value<int>());
+        var batch = await client.PostAsJsonAsync("/v1.0/siege-sessions/current",
+            new { gameServerIds = new[] { serverId, serverId, Guid.NewGuid() } });
+        Assert.Equal(HttpStatusCode.OK, batch.StatusCode);
+        var batchItem = Assert.Single(JObject.Parse(await batch.Content.ReadAsStringAsync())["data"]!["items"]!);
+        Assert.True(JToken.DeepEquals(JObject.Parse(await current.Content.ReadAsStringAsync())["data"], batchItem));
 
         var search = await client.PostAsJsonAsync("/v1.0/rule-actions/search",
             new { gameServerIds = new[] { serverId }, siegeSessionId = sessionId });
@@ -223,6 +236,43 @@ public class SiegeModeTests(CustomWebApplicationFactory factory) : IClassFixture
     }
 
     [Fact]
+    public async Task CurrentSessions_NoQualifyingSessionReturnsEmptyCollection()
+    {
+        using var client = factory.CreateClient();
+        using var response = await client.PostAsJsonAsync("/v1.0/siege-sessions/current",
+            new { gameServerIds = new[] { Guid.NewGuid() } });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Empty(JObject.Parse(await response.Content.ReadAsStringAsync())["data"]!["items"]!);
+    }
+
+    [Fact]
+    public async Task CurrentSessions_RequiresServiceAccount()
+    {
+        using var unprivileged = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddAuthentication("Unprivileged")
+                .AddScheme<AuthenticationSchemeOptions, UnprivilegedAuthHandler>("Unprivileged", _ => { })));
+        using var client = unprivileged.CreateClient();
+        using var response = await client.PostAsJsonAsync("/v1.0/siege-sessions/current",
+            new { gameServerIds = new[] { Guid.NewGuid() } });
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("{\"gameServerIds\":null}")]
+    [InlineData("{\"gameServerIds\":[]}")]
+    [InlineData("{\"gameServerIds\":[\"00000000-0000-0000-0000-000000000000\"]}")]
+    [InlineData("{\"gameServerIds\":[\"not-a-guid\"]}")]
+    public async Task CurrentSessions_RejectsInvalidHttpScope(string body)
+    {
+        using var client = factory.CreateClient();
+        using var response = await client.PostAsync("/v1.0/siege-sessions/current",
+            new StringContent(body, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task OpenApi_ContainsSiegeAndIpObservationRoutes()
     {
         using var client = factory.CreateClient();
@@ -230,6 +280,9 @@ public class SiegeModeTests(CustomWebApplicationFactory factory) : IClassFixture
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var document = JObject.Parse(await response.Content.ReadAsStringAsync());
         var paths = document["paths"]!;
+        var currentSessions = paths["/siege-sessions/current"]!["post"]!;
+        Assert.NotNull(currentSessions["responses"]!["200"]);
+        Assert.NotNull(currentSessions["responses"]!["400"]);
         Assert.Null(paths["/game-servers/{gameServerId}/siege-sessions/{sessionId}/actions"]);
         Assert.Null(paths["/game-servers/{gameServerId}/siege-sessions/{sessionId}/actions/{actionId}/outcome"]);
         Assert.Null(paths["/siege-actions/search"]);
@@ -244,5 +297,14 @@ public class SiegeModeTests(CustomWebApplicationFactory factory) : IClassFixture
         var reference = schema["$ref"]!.Value<string>()!;
         Assert.NotNull(document["components"]!["schemas"]![reference.Split('/').Last()]!["properties"]!["data"]);
         Assert.NotNull(checkOperation["responses"]!["409"]);
+    }
+
+    private sealed class UnprivilegedAuthHandler(
+        IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+        : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    {
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync() =>
+            Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(
+                new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "reader")], Scheme.Name)), Scheme.Name)));
     }
 }
