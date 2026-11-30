@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - id: shared-tests-1
-        uses: frasermolyneux/actions/dotnet-ci@a6e30cdad5013f520dfbef81d10c3bdf737aa47e # dotnet-ci/v2.2.0
+        uses: frasermolyneux/actions/dotnet-ci@a6271c58ed8e8f3b6fbdb738ac7566863fdc38c8 # dotnet-ci/v3.0.1
         with:
           test-reporting: "true"
           dotnet-version: |
@@ -55,7 +55,7 @@ jobs:
           suite: Integration-V1
           project: XtremeIdiots.Portal.Repository.Api.IntegrationTests.V1
           no-build: "false"
-          filter: FullyQualifiedName~InfoAndHealthTests|FullyQualifiedName~PlayersTests|FullyQualifiedName~CurrentPlayerSessionsTests|FullyQualifiedName~RuleOccurrenceEffectsTests
+          filter: FullyQualifiedName~InfoAndHealthTests|FullyQualifiedName~PlayersTests|FullyQualifiedName~CurrentPlayerSessionsTests|FullyQualifiedName~MapRotationsTests|FullyQualifiedName~RuleOccurrenceEffectsTests
           artifact-name: test-results-Integration-V1
 
       - name: Run V2 API integration tests
