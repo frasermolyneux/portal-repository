@@ -156,8 +156,8 @@ public class PlaytimeQuerySqlTests(ITestOutputHelper output)
         command.Transaction = transaction;
         command.CommandText = """
             INSERT dbo.PlaytimeObservation
-                (ObservationId, ServerId, GameType, Kind, EventUtc, ReceivedUtc, TimestampQuality, PayloadHash, Outcome, ResolvedRosterJson)
-            SELECT TOP (1000) NEWID(), ServerId, GameType, Kind, DATEADD(day, 1, EventUtc), ReceivedUtc, TimestampQuality, PayloadHash, Outcome, ResolvedRosterJson
+                (ObservationId, ServerId, GameType, Kind, EventUtc, ReceivedUtc, TimestampQuality, PayloadHash, Outcome, ResolvedRosterJson, IdentifiersRedacted)
+            SELECT TOP (1000) NEWID(), ServerId, GameType, Kind, DATEADD(day, 1, EventUtc), ReceivedUtc, TimestampQuality, PayloadHash, Outcome, ResolvedRosterJson, IdentifiersRedacted
             FROM dbo.PlaytimeObservation ORDER BY ObservationId;
             SELECT database_transaction_log_bytes_used
             FROM sys.dm_tran_database_transactions
