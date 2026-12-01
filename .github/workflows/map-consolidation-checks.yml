@@ -11,6 +11,7 @@ on:
       - "src/XtremeIdiots.Portal.Repository.Api.Tests.V1/ObservedRotationConcurrencyTests.cs"
       - "src/XtremeIdiots.Portal.Repository.Api.Tests.V1/SiegeModeConcurrencyTests.cs"
       - "src/XtremeIdiots.Portal.Repository.Api.Tests.V1/Controllers/V1/PlaytimeQuerySqlTests.cs"
+      - "src/XtremeIdiots.Portal.Repository.Api.Tests.V1/Controllers/V1/PlaytimeQuerySqlTests.Expiry.cs"
       - "src/XtremeIdiots.Portal.Repository.Database/**"
       - "src/XtremeIdiots.Portal.Repository.Api.Tests.V1/RuleOccurrenceConcurrencyTests.cs"
       - "src/XtremeIdiots.Portal.Repository.Api.Tests.V1/Controllers/V1/RuleExecutionsEvidenceConcurrencyTests.cs"
@@ -54,11 +55,11 @@ jobs:
         if: success() || failure()
         shell: pwsh
         run: dotnet test .\src\XtremeIdiots.Portal.Repository.Api.Tests.V1\XtremeIdiots.Portal.Repository.Api.Tests.V1.csproj --filter "FullyQualifiedName~MapCatalogueConcurrencyTests|FullyQualifiedName~RuleOccurrenceConcurrencyTests|FullyQualifiedName~EvidenceReadConcurrencyTests|FullyQualifiedName~UserProfileArchivalConcurrencyTests|FullyQualifiedName~ObservedRotationConcurrencyTests|FullyQualifiedName~ChatEvaluationSqlTests|FullyQualifiedName~SiegeModeConcurrencyTests.CurrentSessions_UsesOneScopedSqlQuery"
-      - name: Validate latest-roster SQL access path
+      - name: Validate playtime SQL access paths
         if: success() || failure()
         shell: pwsh
         run: dotnet test .\src\XtremeIdiots.Portal.Repository.Api.Tests.V1\XtremeIdiots.Portal.Repository.Api.Tests.V1.csproj --filter "FullyQualifiedName~PlaytimeQuerySqlTests" --logger "console;verbosity=detailed" --logger "trx" --results-directory TestResults\Playtime
-      - name: Preserve latest-roster SQL plans and measurements
+      - name: Preserve playtime SQL plans and measurements
         if: success() || failure()
         uses: actions/upload-artifact@v6
         with:
