@@ -680,6 +680,25 @@ provides the timestamped GUID/IP baseline and observed-history facts used by the
 Session `actionCount` counts generic rule action claims associated with the session, across all
 outcomes.
 
+`ISiegeModeApi.GetCurrentSessions(CurrentSiegeSessionsQueryDto)` posts
+`{"gameServerIds":["<authorized-server-id>"]}` to `v1/siege-sessions/current`.
+The explicit scope must contain 1-1000 nonempty GUIDs; omitted, null, empty, malformed
+or oversized scope returns 400 and never means all servers. Duplicate IDs are treated
+as one scope. Callers must authorize each server before supplying its ID; the API
+retains the ServiceAccount role requirement. Web callers with no authorized servers
+should skip the request.
+
+The response is `ApiResponse<CollectionModel<SiegeSessionDto>>` (`data.items`), with no
+pagination. It contains only unended sessions whose expiry is strictly after the
+read's captured UTC time, on nondeleted servers whose current game type matches the
+session. This matches `GetCurrentSession`; servers with no qualifying session,
+including unknown IDs, contribute no item. Multiple qualifying sessions for a server
+remain an error, not an arbitrary selection. The bounded lookup uses one scoped
+database query, including action counts, with cancellation and no cache. An empty
+successful collection means no current sessions in that scope; an HTTP, transport or
+database failure must not be presented as an empty successful result. Historical
+`SearchSessions` is not a substitute for this current-session lookup.
+
 ### Legacy Siege action retirement
 
 The separate Siege action claim, outcome, list, search and summary endpoints and their V1 SDK
