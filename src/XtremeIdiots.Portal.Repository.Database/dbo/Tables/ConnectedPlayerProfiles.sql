@@ -19,7 +19,7 @@ CREATE TABLE [dbo].[ConnectedPlayerProfiles]
         OR
         ([IsActive] = 0 AND [UnlinkedAtUtc] IS NOT NULL)
     ),
-    CONSTRAINT [CK_dbo.ConnectedPlayerProfiles_LinkMethod] CHECK ([LinkMethod] IN (N'TrustedWebsite', N'ActivationCode', N'AdminForced'))
+    CONSTRAINT [CK_dbo.ConnectedPlayerProfiles_LinkMethod] CHECK (([LinkMethod] = N'AdminForced' OR [LinkMethod] = N'ActivationCode' OR [LinkMethod] = N'TrustedWebsite'))
 )
 
 GO

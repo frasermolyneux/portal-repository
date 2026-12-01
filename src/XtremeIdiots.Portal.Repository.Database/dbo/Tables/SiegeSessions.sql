@@ -11,7 +11,7 @@ CREATE TABLE [dbo].[SiegeSessions]
     [SettingsJson] NVARCHAR(MAX) NOT NULL,
     [BaselineRevision] INT NOT NULL CONSTRAINT [DF_SiegeSessions_BaselineRevision] DEFAULT 0,
     CONSTRAINT [PK_SiegeSessions] PRIMARY KEY CLUSTERED ([SessionId]),
-    CONSTRAINT [CK_SiegeSessions_Mode] CHECK ([Mode] IN ('Enforce', 'DryRun')),
+    CONSTRAINT [CK_SiegeSessions_Mode] CHECK (([Mode] = 'DryRun' OR [Mode] = 'Enforce')),
     CONSTRAINT [FK_SiegeSessions_GameServers] FOREIGN KEY ([GameServerId]) REFERENCES [dbo].[GameServers]([GameServerId])
 );
 GO

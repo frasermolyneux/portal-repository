@@ -24,8 +24,8 @@ CREATE TABLE [dbo].[RuleActionExecutions]
     CONSTRAINT [PK_RuleActionExecutions] PRIMARY KEY CLUSTERED ([ActionExecutionId]),
     CONSTRAINT [FK_RuleActionExecutions_Executions] FOREIGN KEY ([ExecutionId]) REFERENCES [dbo].[RuleFeatureExecutions]([ExecutionId]) ON DELETE CASCADE,
     CONSTRAINT [FK_RuleActionExecutions_AdminActions] FOREIGN KEY ([AdminActionId]) REFERENCES [dbo].[AdminActions]([AdminActionId]) ON DELETE SET NULL,
-    CONSTRAINT [CK_RuleActionExecutions_Outcome] CHECK ([Outcome] IN (N'Claimed', N'Dispatched', N'Applied', N'Failed', N'Stale', N'SkippedUnsupported', N'SkippedDependency', N'WouldExecute', N'OutcomeUnknown')),
-    CONSTRAINT [CK_RuleActionExecutions_Mode] CHECK ([Mode] IN (N'Enforce', N'DryRun'))
+    CONSTRAINT [CK_RuleActionExecutions_Outcome] CHECK (([Outcome] = N'OutcomeUnknown' OR [Outcome] = N'WouldExecute' OR [Outcome] = N'SkippedDependency' OR [Outcome] = N'SkippedUnsupported' OR [Outcome] = N'Stale' OR [Outcome] = N'Failed' OR [Outcome] = N'Applied' OR [Outcome] = N'Dispatched' OR [Outcome] = N'Claimed')),
+    CONSTRAINT [CK_RuleActionExecutions_Mode] CHECK (([Mode] = N'DryRun' OR [Mode] = N'Enforce'))
 );
 GO
 CREATE UNIQUE INDEX [IX_RuleActionExecutions_LogicalEffectId]
