@@ -166,6 +166,23 @@ is false even when newly created. Callers must inspect the status rather than in
 version changes. `shouldDispatch` authorizes only a new, unexpired Enforce native effect; it is not
 a general claim-ownership flag. Outcome updates continue to return HTTP 200.
 
+`UpdateProgress` returns HTTP 409 with `errors[0].code = "RULE_EXECUTION_STALE_VERSION"`
+when the execution's version does not match `ExpectedVersion`, after acquiring its execution lock.
+The rejected request does not update the execution. Lock acquisition failures and other conflicts
+remain HTTP 409 without that code; no transient or unclassified conflict is labelled stale.
+Callers must reread the execution and reconcile rather than resubmit the same stale mutation.
+
+The V1 typed progress client suppresses HTTP retries only for a 409 containing a single error with
+that exact code in a valid error envelope. It still throws `ApiHttpRequestException` with status
+409 and the structured error response. Missing, unknown, mixed, duplicate-property or malformed
+reasons retain the shared retry policy, as do lock contention, older providers, 429/5xx responses,
+and every other typed operation. Cancellation and exhausted-retry behavior are unchanged.
+
+Roll out the shared client's request-scoped retry capability first, then the Repository provider,
+then the compatible Repository typed-client package, and finally consuming applications. An old
+typed client keeps its existing retry policy against the new provider; a new typed client keeps
+default retries against an older provider that lacks the explicit stale-version code.
+
 `DecisionSnapshotJson.contextTrigger` may hold the latest complete trigger envelope plus
 `contextObservedAtUtc`. This continuation context may be `player.connected` or `player.ip-resolved`;
 its server, game, connection, player GUID, slot, connection generation, and runtime identity must match

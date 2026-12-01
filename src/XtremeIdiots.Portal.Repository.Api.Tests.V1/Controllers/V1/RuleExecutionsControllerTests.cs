@@ -666,6 +666,10 @@ public sealed partial class RuleExecutionsControllerTests
             State = RuleFeatureExecutionState.Evaluating
         });
         Assert.Equal(HttpStatusCode.Conflict, staleProgress.StatusCode);
+        Assert.Equal(ApiErrorCodes.RuleExecutionStaleVersion, Assert.Single(staleProgress.Result!.Errors!).Code);
+        var afterStaleProgress = await context.RuleFeatureExecutions.SingleAsync();
+        Assert.Equal(execution.Version, afterStaleProgress.Version);
+        Assert.Equal(nameof(RuleFeatureExecutionState.Evaluating), afterStaleProgress.State);
 
         const string logicalEffectId = "1123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
         var claimed = await api.ClaimAction(serverId, execution.ExecutionId, ClaimRequest(serverId, execution, logicalEffectId));
@@ -676,6 +680,7 @@ public sealed partial class RuleExecutionsControllerTests
             State = RuleFeatureExecutionState.Completed
         });
         Assert.Equal(HttpStatusCode.Conflict, skippedPendingOutcome.StatusCode);
+        Assert.Null(skippedPendingOutcome.Result);
         var action = claimed.Result!.Data!.Action;
         var correlation = action.Correlation;
         var result = new RuleActionResult
