@@ -49,6 +49,51 @@ release. Do not equate an isolated read reduction with a production latency or
 failure-rate improvement: compare the same request/SQL metrics after deployment.
 Lock holders behind the observed application-lock timeouts remain unproven.
 
+## Expired-roster SQL access paths
+
+`IX_PlaytimeObservation_RosterExpiry` contains observations with both a correction
+deadline and retained roster JSON. Its keys are `ServerId`, `ResolutionDeadlineUtc`
+and `ObservationId`: a server's oldest 250 expired observations can be sought in
+batch order without sorting the observation table. The global `DISTINCT ServerId`
+discovery scans this narrow index, including future deadlines, rather than the
+wide observation rows. This intentionally uses one index for both paths; it is
+not a deadline-leading global seek. Roster JSON is not copied into the index;
+the bounded full-entity batch still needs clustered-key lookups. Clearing JSON
+removes the corresponding index entry. Existing indexes are unchanged.
+
+The 2026-11-30 22:00-23:00 UTC Query Store interval recorded a global discovery
+abort at 180.010 seconds and a per-server batch abort at 180.790 seconds. Their
+stored plans scanned the clustered observation table. Global discovery runs
+before any server lock; each server batch runs inside its existing transaction
+and application lock. The historical lock holder is unproven: neither hourly
+aggregates nor these plans establish that an expiry query caused a lock timeout.
+No query, expiry comparison, batch bound, transaction, lock or retry rule changes.
+
+The isolated `PlaytimeQuerySqlTests` expiry cases compare global discovery and
+full-entity batches with no, few and many expired payloads, including dominant,
+minority and no-match servers, tied deadlines, cleared payloads, null deadlines
+and future deadlines. They retain actual plans and logical/LOB reads, compare
+results and batch ordering, exercise the actual sweeper across consecutive
+batches, and record index storage plus rolled-back eligible/excluded inserts
+and payload-clearing log bytes. These synthetic measurements are not production
+latency, storage or throughput guarantees. Insert probes reuse the same IDs and
+source rows and rebuild indexes before each rolled-back write, so random GUID
+page splits from one probe do not contaminate the next layout.
+
+Index creation scans existing observations and adds write, storage and potential
+blocking cost; retained future payloads stay indexed until cleared. Use the
+normal DACPAC release only after reviewing the **current production** deployment
+report and generated script and receiving an explicit shared Repository SQL
+release slot. A schema-only diff is insufficient: the normal publish also runs
+pre-deployment duplicate-tag deletion and link-method normalization, and
+post-deployment permissions, tag reassignment/deduplication and deletes,
+notification seed updates, monitor/Siege
+backfills, legacy `SiegeActions` removal and conditional full-text setup. These
+scripts can change data even when the schema diff is empty. The deployment
+action can retry the entire publish; do not enable data loss or treat those
+scripts as an ad hoc remediation. This change is separate from the latest-roster
+index and the CHECK-constraint deployment-churn fix.
+
 ## Coverage and identity
 
 Coverage counters require a nonempty `Coverage.ProducerEpoch` matching the observation's `ProducerEpoch`, a `Coverage.ReportedUtc`, and nonnegative counters. The epoch and report timestamp are immutable on replay. Reports expose the latest producer-provided report or publish timestamp, which is not necessarily the counter capture time or repository receipt time.

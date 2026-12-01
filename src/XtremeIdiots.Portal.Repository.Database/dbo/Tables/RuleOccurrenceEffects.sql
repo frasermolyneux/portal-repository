@@ -29,7 +29,7 @@ CREATE TABLE [dbo].[RuleOccurrenceEffects]
     CONSTRAINT [CK_RuleOccurrenceEffects_AdminAction] CHECK ([AdminActionRecorded] = 1 OR [AdminActionId] IS NULL),
     CONSTRAINT [CK_RuleOccurrenceEffects_Cooldown] CHECK (([CooldownPolicyId] IS NULL AND [CooldownSeconds] IS NULL AND [CooldownUntilUtc] IS NULL) OR
         ([CooldownPolicyId] IS NOT NULL AND [CooldownSeconds] IS NOT NULL AND [CooldownSeconds] > 0 AND [CooldownUntilUtc] IS NOT NULL)),
-    CONSTRAINT [CK_RuleOccurrenceEffects_Outcome] CHECK ([Outcome] IN (N'Claimed', N'CooldownSuppressed', N'Dispatched', N'Failed', N'OutcomeUnknown'))
+    CONSTRAINT [CK_RuleOccurrenceEffects_Outcome] CHECK (([Outcome] = N'OutcomeUnknown' OR [Outcome] = N'Failed' OR [Outcome] = N'Dispatched' OR [Outcome] = N'CooldownSuppressed' OR [Outcome] = N'Claimed'))
 );
 GO
 CREATE INDEX [IX_RuleOccurrenceEffects_Player]

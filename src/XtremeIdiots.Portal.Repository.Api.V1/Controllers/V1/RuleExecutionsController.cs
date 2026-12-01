@@ -339,7 +339,10 @@ public sealed partial class RuleExecutionsController(
             }
             if (execution.Version != request.ExpectedVersion)
             {
-                return new ApiResult<RuleFeatureExecutionDto>(HttpStatusCode.Conflict);
+                return new ApiResult<RuleFeatureExecutionDto>(HttpStatusCode.Conflict,
+                    new ApiResponse<RuleFeatureExecutionDto>(new ApiError(
+                        ApiErrorCodes.RuleExecutionStaleVersion,
+                        "ExpectedVersion does not match the current execution version. Read the execution before reconciling progress.")));
             }
             if (execution.State is nameof(RuleFeatureExecutionState.Completed) or nameof(RuleFeatureExecutionState.Stopped))
             {

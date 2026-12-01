@@ -16,11 +16,11 @@ CREATE TABLE [dbo].[ConnectedPlayerClaims]
     CONSTRAINT [FK_ConnectedPlayerClaims_Players] FOREIGN KEY ([PlayerId]) REFERENCES [dbo].[Players] ([PlayerId]),
     CONSTRAINT [FK_ConnectedPlayerClaims_UserProfiles] FOREIGN KEY ([UserProfileId]) REFERENCES [dbo].[UserProfiles] ([UserProfileId]),
     CONSTRAINT [FK_ConnectedPlayerClaims_Profiles] FOREIGN KEY ([ConnectedPlayerProfileId]) REFERENCES [dbo].[ConnectedPlayerProfiles] ([ConnectedPlayerProfileId]),
-    CONSTRAINT [CK_ConnectedPlayerClaims_Status] CHECK ([Status] IN (N'Pending', N'Approved', N'Declined', N'Expired', N'Cancelled')),
+    CONSTRAINT [CK_ConnectedPlayerClaims_Status] CHECK (([Status] = N'Cancelled' OR [Status] = N'Expired' OR [Status] = N'Declined' OR [Status] = N'Approved' OR [Status] = N'Pending')),
     CONSTRAINT [CK_ConnectedPlayerClaims_Resolution] CHECK (
         ([Status] = N'Pending' AND [ResolvedAtUtc] IS NULL AND [ConnectedPlayerProfileId] IS NULL)
         OR ([Status] = N'Approved' AND [ResolvedAtUtc] IS NOT NULL AND [ConnectedPlayerProfileId] IS NOT NULL)
-        OR ([Status] IN (N'Declined', N'Expired', N'Cancelled') AND [ResolvedAtUtc] IS NOT NULL AND [ConnectedPlayerProfileId] IS NULL)
+        OR (([Status] = N'Cancelled' OR [Status] = N'Expired' OR [Status] = N'Declined') AND [ResolvedAtUtc] IS NOT NULL AND [ConnectedPlayerProfileId] IS NULL)
     )
 )
 

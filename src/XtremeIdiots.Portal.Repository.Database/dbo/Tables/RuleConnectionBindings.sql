@@ -21,9 +21,9 @@ CREATE TABLE [dbo].[RuleConnectionBindings]
     [UpdatedAtUtc] DATETIME2 NOT NULL,
     CONSTRAINT [PK_RuleConnectionBindings] PRIMARY KEY CLUSTERED ([GameServerId], [SlotId], [PlayerGuid]),
     CONSTRAINT [CK_RuleConnectionBindings_SlotId] CHECK ([SlotId] >= 0),
-    CONSTRAINT [CK_RuleConnectionBindings_State] CHECK ([State] IN ('Connected', 'Disconnected')),
+    CONSTRAINT [CK_RuleConnectionBindings_State] CHECK (([State] = 'Disconnected' OR [State] = 'Connected')),
     CONSTRAINT [CK_RuleConnectionBindings_SequenceId] CHECK ([SequenceId] >= 0),
-    CONSTRAINT [CK_RuleConnectionBindings_RuntimeIdentityModel] CHECK ([RuntimeIdentityModel] IN (1, 2)),
+    CONSTRAINT [CK_RuleConnectionBindings_RuntimeIdentityModel] CHECK (([RuntimeIdentityModel] = 2 OR [RuntimeIdentityModel] = 1)),
     CONSTRAINT [CK_RuleConnectionBindings_Version] CHECK ([Version] > 0),
     CONSTRAINT [FK_RuleConnectionBindings_GameServers] FOREIGN KEY ([GameServerId]) REFERENCES [dbo].[GameServers]([GameServerId])
 );

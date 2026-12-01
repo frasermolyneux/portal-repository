@@ -18,7 +18,7 @@ CREATE TABLE [dbo].[MapRotationServerAssignments]
     [UnassignedAt] DATETIME2 NULL,
     [Source] INT NOT NULL DEFAULT 0,
     [ObservedAt] DATETIME2 NULL,
-    CONSTRAINT [CK_MapRotationServerAssignments_Source] CHECK ([Source] IN (0, 1)),
+    CONSTRAINT [CK_MapRotationServerAssignments_Source] CHECK (([Source] = 1 OR [Source] = 0)),
     CONSTRAINT [CK_MapRotationServerAssignments_ObservedState] CHECK
         ([Source] = 0 OR ([DeploymentState] = 7 AND [ActivationState] = 0
             AND [DeployedVersion] IS NULL AND [ActivatedVersion] IS NULL AND [ObservedAt] IS NOT NULL)),

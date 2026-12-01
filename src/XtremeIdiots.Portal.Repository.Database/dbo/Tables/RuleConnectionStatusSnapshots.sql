@@ -19,7 +19,7 @@ CREATE TABLE [dbo].[RuleConnectionStatusSnapshots]
     CONSTRAINT [PK_RuleConnectionStatusSnapshots] PRIMARY KEY CLUSTERED ([GameServerId]),
     CONSTRAINT [UQ_RuleConnectionStatusSnapshots_SnapshotId] UNIQUE ([SnapshotId]),
     CONSTRAINT [CK_RuleConnectionStatusSnapshots_SequenceId] CHECK ([SequenceId] >= 0),
-    CONSTRAINT [CK_RuleConnectionStatusSnapshots_RuntimeIdentityModel] CHECK ([RuntimeIdentityModel] IN (1, 2)),
+    CONSTRAINT [CK_RuleConnectionStatusSnapshots_RuntimeIdentityModel] CHECK (([RuntimeIdentityModel] = 2 OR [RuntimeIdentityModel] = 1)),
     CONSTRAINT [CK_RuleConnectionStatusSnapshots_Expiry] CHECK ([ExpiresAtUtc] > [ObservedAtUtc]),
     CONSTRAINT [FK_RuleConnectionStatusSnapshots_GameServers] FOREIGN KEY ([GameServerId]) REFERENCES [dbo].[GameServers]([GameServerId])
 );
