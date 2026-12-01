@@ -109,6 +109,66 @@ public class MapRotationsTests : IClassFixture<CustomWebApplicationFactory>, IAs
     }
 
     [Fact]
+    public async Task ManagedVariant_IsAvailableThroughBothHttpReadsWithoutBecomingEffective()
+    {
+        var serverId = Guid.NewGuid();
+        var assignmentId = Guid.NewGuid();
+        var now = DateTime.UtcNow;
+        _factory.SeedDatabase(ctx =>
+        {
+            var server = new GameServer
+            {
+                GameServerId = serverId,
+                GameType = (int)GameType.CallOfDuty5,
+                Title = "Variants",
+                Hostname = "localhost",
+                ServerListEnabled = true
+            };
+            var map = new Map { MapId = Guid.NewGuid(), GameType = (int)GameType.CallOfDuty5, MapName = "mp_variant" };
+            var rotation = new MapRotation
+            {
+                MapRotationId = Guid.NewGuid(),
+                GameType = (int)GameType.CallOfDuty5,
+                Title = "Small",
+                GameMode = "war",
+                Version = 1,
+                CreatedAt = now,
+                UpdatedAt = now,
+                MapRotationMaps = [new() { MapRotationMapId = Guid.NewGuid(), Map = map, SortOrder = 0, GameMode = "dm" }]
+            };
+            ctx.MapRotationServerAssignments.Add(new()
+            {
+                MapRotationServerAssignmentId = assignmentId,
+                GameServer = server,
+                MapRotation = rotation,
+                ConfigVariableName = "scr_small_rotation",
+                DeploymentState = (int)DeploymentState.Synced,
+                ActivationState = (int)ActivationState.Active,
+                DeployedVersion = 1,
+                ActivatedVersion = 1,
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+            ctx.SaveChanges();
+        });
+        var publicResponse = await _client.GetAsync("/v1.0/map-rotations/public-servers");
+        var effectiveResponse = await _client.GetAsync($"/v1.0/map-rotations/servers/{serverId}/effective");
+
+        Assert.Equal(HttpStatusCode.OK, publicResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, effectiveResponse.StatusCode);
+        var publicPayload = JsonConvert.DeserializeObject<MX.Api.Abstractions.ApiResponse<PublicServerRotationsDto>>(
+            await publicResponse.Content.ReadAsStringAsync())!.Data!;
+        var effective = JsonConvert.DeserializeObject<MX.Api.Abstractions.ApiResponse<PublicServerRotationDto>>(
+            await effectiveResponse.Content.ReadAsStringAsync())!.Data!;
+        var listed = Assert.Single(publicPayload.Servers, s => s.GameServerId == serverId);
+        Assert.False(listed.IsAvailable);
+        Assert.Empty(listed.Maps);
+        Assert.Equal(assignmentId, Assert.Single(listed.ManagedVariants).MapRotationServerAssignmentId);
+        Assert.Equal("dm", Assert.Single(Assert.Single(effective.ManagedVariants).Maps).GameMode);
+        Assert.Empty(JsonConvert.DeserializeObject<PublicServerRotationDto>("{}")!.ManagedVariants);
+    }
+
+    [Fact]
     public async Task GetMapRotations_ReturnsOk()
     {
         var rotationId = Guid.NewGuid();
