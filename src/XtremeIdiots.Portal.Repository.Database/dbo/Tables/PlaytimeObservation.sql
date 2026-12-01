@@ -46,3 +46,8 @@ CREATE INDEX [IX_PlaytimeObservation_LatestRoster]
     INCLUDE ([ProducerEpoch])
     WHERE [Kind] = 4 AND [Outcome] = 1;
 GO
+
+CREATE INDEX [IX_PlaytimeObservation_RosterExpiry]
+    ON [dbo].[PlaytimeObservation]([ServerId], [ResolutionDeadlineUtc], [ObservationId])
+    WHERE [ResolutionDeadlineUtc] IS NOT NULL AND [ResolvedRosterJson] IS NOT NULL;
+GO

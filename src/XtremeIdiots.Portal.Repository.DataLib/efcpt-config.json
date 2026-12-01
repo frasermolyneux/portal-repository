@@ -169,6 +169,7 @@
       "name": "[dbo].[UserProfileLifecycleOperations]"
     },
     {
+      "exclude": false,
       "excludedColumns": [],
       "excludedIndexes": [],
       "name": "[dbo].[PlaytimeObservation]"

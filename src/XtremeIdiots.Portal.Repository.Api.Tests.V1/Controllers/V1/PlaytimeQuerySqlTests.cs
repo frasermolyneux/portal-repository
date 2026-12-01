@@ -16,7 +16,7 @@ using Xunit.Abstractions;
 
 namespace XtremeIdiots.Portal.Repository.Api.Tests.V1.Controllers.V1;
 
-public class PlaytimeQuerySqlTests(ITestOutputHelper output)
+public partial class PlaytimeQuerySqlTests(ITestOutputHelper output)
 {
     private const string IndexName = "IX_PlaytimeObservation_LatestRoster";
 
