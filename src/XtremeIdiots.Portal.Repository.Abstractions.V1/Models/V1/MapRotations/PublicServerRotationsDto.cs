@@ -21,6 +21,15 @@ public record PublicRotationMapDto
         : null;
 }
 
+public record PublicManagedRotationVariantDto
+{
+    public Guid MapRotationId { get; init; }
+    public Guid MapRotationServerAssignmentId { get; init; }
+    public string RotationTitle { get; init; } = "";
+    public string ConfigVariableName { get; init; } = "";
+    public List<PublicRotationMapDto> Maps { get; init; } = [];
+}
+
 public record PublicServerRotationDto
 {
     public Guid GameServerId { get; init; }
@@ -34,6 +43,7 @@ public record PublicServerRotationDto
     public bool IsAvailable { get; init; }
     public bool IsObservedHistory { get; init; }
     public List<PublicRotationMapDto> Maps { get; init; } = [];
+    public List<PublicManagedRotationVariantDto> ManagedVariants { get; init; } = [];
 }
 
 public record PublicServerRotationsDto : IDto

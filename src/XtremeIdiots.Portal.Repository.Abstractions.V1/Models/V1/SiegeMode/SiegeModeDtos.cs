@@ -95,3 +95,9 @@ public sealed record SiegeAuditQueryDto
     public int SkipEntries { get; init; }
     public int TakeEntries { get; init; } = 20;
 }
+
+public sealed record CurrentSiegeSessionsQueryDto
+{
+    /// <summary>Explicit caller-authorized scope of 1-1000 nonempty server IDs.</summary>
+    public Guid[] GameServerIds { get; init; } = [];
+}

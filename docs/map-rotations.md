@@ -51,6 +51,19 @@ rotation/assignment IDs and observation time are included. The compatibility
 `IsObservedHistory` property remains false: recent play history is not a current
 rotation. Historical stats and analytics are not deleted.
 
+For CoD5, both effective and public-list responses additionally expose
+`ManagedVariants` for the separately configured `scr_small_rotation`,
+`scr_med_rotation` and `scr_large_rotation` slots, in that order. A slot is
+included only when its active managed assignment is unambiguous, synced at the
+current deployed and activated version, and has valid maps. Inactive historical
+assignments do not compete; duplicate active assignments make that slot
+unavailable. Each variant carries its rotation and assignment IDs, title,
+configuration variable, and ordered maps with duplicates and per-entry modes.
+These are configured variants, not a claim about which is currently playing.
+Existing `IsAvailable`, `Source` and `Maps` retain their single-effective-rotation
+semantics; a server can have variants even when its effective rotation is
+unavailable. Consumers must select a variant explicitly for a variant map pack.
+
 ## Management and cleanup boundaries
 
 Existing list methods default to managed-only data. The new `GetServerAssignments`
@@ -62,10 +75,19 @@ updates reject `NotApplicable`. A copied snapshot can become a *new* managed
 rotation via ordinary create, not by changing its ownership.
 
 Hourly collectors submit observations; daily callers invoke
-`DELETE /v1.0/map-rotations/observed/unassigned` (`ApiResponse`, no payload).
+`DELETE /v1.0/map-rotations/observed/unassigned` (HTTP 200 with a JSON
+`ApiResponse` envelope, no `data` payload), including when no rows are eligible.
+The V1 typed client's non-generic `ApiResult` must contain that envelope without
+errors; HTTP 200 alone does not establish a successful client result. The host
+explicitly serializes the result because MX.Api.Web.Extensions 2.3.89's
+non-generic `ToHttpResult` drops it, and MX.Api.Client 2.3.89/2.3.101 reports
+an empty DELETE response as `NullContent`.
 It deletes only observed rotations without current assignments, managed references
 or assignment operations, explicitly removing their map-entry/old-assignment FKs.
 Assigned observed snapshots, all managed rotations and catalogue maps are retained.
+Cleanup runs in a serializable transaction inside EF's execution strategy. A
+deadlock can roll back one attempt before a retry commits; correlate the final
+HTTP/client result before treating an attempt-level exception as overall failure.
 Neither operation accesses server files. Map-file cleanup consumers must query both
 sources and protect maps in current observed as well as applicable managed rotations.
 
