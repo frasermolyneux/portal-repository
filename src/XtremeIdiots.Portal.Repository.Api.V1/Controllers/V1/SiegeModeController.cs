@@ -29,9 +29,7 @@ public partial class SiegeModeController(PortalDbContext context, ILogger<SiegeM
     public async Task<IActionResult> GetCurrentSession(Guid gameServerId, CancellationToken cancellationToken = default)
     {
         var now = DateTime.UtcNow;
-        var session = await context.SiegeSessions.AsNoTracking()
-            .Where(s => s.GameServerId == gameServerId && !s.GameServer.Deleted &&
-                s.GameServer.GameType == s.GameType && s.EndedAtUtc == null && s.ExpiresAtUtc > now)
+        var session = await CurrentSessions(now).Where(s => s.GameServerId == gameServerId)
             .Select(s => new
             {
                 Session = s,
@@ -43,6 +41,38 @@ public partial class SiegeModeController(PortalDbContext context, ILogger<SiegeM
             ? new ApiResult<SiegeSessionDto>(HttpStatusCode.NotFound).ToHttpResult()
             : new ApiResponse<SiegeSessionDto>(ToDto(session.Session, session.ActionCount)).ToApiResult().ToHttpResult();
     }
+
+    [HttpPost("siege-sessions/current")]
+    [ProducesResponseType<ApiResponse<CollectionModel<SiegeSessionDto>>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetCurrentSessions(CurrentSiegeSessionsQueryDto request, CancellationToken cancellationToken = default)
+    {
+        if (request?.GameServerIds is not { Length: > 0 and <= 1000 } ||
+            request.GameServerIds.Any(id => id == Guid.Empty))
+        {
+            return new ApiResult<CollectionModel<SiegeSessionDto>>(HttpStatusCode.BadRequest).ToHttpResult();
+        }
+
+        var serverIds = request.GameServerIds.Distinct().ToArray();
+        var now = DateTime.UtcNow;
+        var sessions = await CurrentSessions(now).Where(s => serverIds.Contains(s.GameServerId))
+            .Select(s => new
+            {
+                Session = s,
+                ActionCount = context.RuleActionExecutions.Count(a =>
+                    a.GameServerId == s.GameServerId && a.SiegeSessionId == s.SessionId)
+            })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        // Match the single-server read: inconsistent duplicate current sessions must fail.
+        var items = sessions.GroupBy(s => s.Session.GameServerId).Select(g => g.Single())
+            .Select(s => ToDto(s.Session, s.ActionCount)).ToList();
+        return new ApiResponse<CollectionModel<SiegeSessionDto>>(new CollectionModel<SiegeSessionDto>(items))
+            .ToApiResult().ToHttpResult();
+    }
+
+    private IQueryable<SiegeSession> CurrentSessions(DateTime now) =>
+        context.SiegeSessions.AsNoTracking().Where(s => !s.GameServer.Deleted &&
+            s.GameServer.GameType == s.GameType && s.EndedAtUtc == null && s.ExpiresAtUtc > now);
 
     [HttpPost("game-servers/{gameServerId:guid}/siege-sessions")]
     [ProducesResponseType<ApiResponse<SiegeSessionDto>>(StatusCodes.Status201Created)]
