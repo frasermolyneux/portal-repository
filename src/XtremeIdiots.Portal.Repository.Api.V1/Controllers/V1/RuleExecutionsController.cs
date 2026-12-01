@@ -5,6 +5,7 @@ using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using MX.Api.Abstractions;
 using MX.Api.Web.Extensions;
 using XtremeIdiots.Portal.Repository.Abstractions.Constants.V1;
@@ -23,8 +24,11 @@ namespace XtremeIdiots.Portal.RepositoryWebApi.Controllers.V1;
 [Authorize(Roles = "ServiceAccount")]
 [ApiVersion(ApiVersions.V1)]
 [Route("v{version:apiVersion}")]
-public sealed partial class RuleExecutionsController(PortalDbContext context) : ControllerBase, IRuleExecutionsApi
+public sealed partial class RuleExecutionsController(
+    PortalDbContext context,
+    ILogger<RuleExecutionsController>? logger = null) : ControllerBase, IRuleExecutionsApi
 {
+    private readonly ILogger<RuleExecutionsController> logger = logger ?? NullLogger<RuleExecutionsController>.Instance;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan LegacyObservationPrecisionMargin = TimeSpan.FromMilliseconds(10);
     private static readonly TimeSpan NativeTimestampSkewAllowance = TimeSpan.FromSeconds(30);
@@ -168,9 +172,11 @@ public sealed partial class RuleExecutionsController(PortalDbContext context) : 
     async Task<ApiResult<RuleFeatureExecutionDto>> IRuleExecutionsApi.StartExecution(
         Guid gameServerId, StartRuleFeatureExecutionDto request, CancellationToken cancellationToken)
     {
-        if (!ValidStartRequest(gameServerId, request))
+        if (GetStartRequestValidationError(gameServerId, request) is { } validationError)
         {
-            return new ApiResult<RuleFeatureExecutionDto>(HttpStatusCode.BadRequest);
+            logger.LogWarning("Rule execution start rejected: {ValidationReason}", validationError);
+            return new ApiResult<RuleFeatureExecutionDto>(HttpStatusCode.BadRequest,
+                new ApiResponse<RuleFeatureExecutionDto>(new ApiError(ApiErrorCodes.InvalidRequest, validationError)));
         }
 
         return await ExecuteMutationAsync(async () =>
@@ -1336,19 +1342,67 @@ public sealed partial class RuleExecutionsController(PortalDbContext context) : 
         return PlaytimeServerLock.AcquireGameAsync(context, gameType, exclusive: false, cancellationToken);
     }
 
-    private static bool ValidStartRequest(Guid gameServerId, StartRuleFeatureExecutionDto? request) =>
-        gameServerId != Guid.Empty && request is not null &&
-        request.Trigger is not null && request.Trigger.GameServerId == gameServerId &&
-        request.Trigger.ConnectionId != Guid.Empty && request.Trigger.TriggerOccurrenceId != Guid.Empty &&
-        request.Trigger.ObservationId != Guid.Empty && request.Trigger.ProtocolVersion == 1 &&
-        Enum.IsDefined(request.Trigger.GameType) && request.Trigger.OccurredAtUtc != default &&
-        request.Trigger.TriggerId is "player.connected" or "player.ip-resolved" &&
-        ValidTriggerRuntime(request.Trigger) &&
-        !string.IsNullOrWhiteSpace(request.FeatureId) && request.FeatureId.Length <= 64 &&
-        !string.IsNullOrWhiteSpace(request.RuleSetRevision) && request.RuleSetRevision.Length <= 128 &&
-        ValidJsonObject(request.FrozenRulesJson) && ValidCoordination(request.Coordination, request.Trigger) &&
-        (request.FeatureId != RulesEngineCatalogueV1.WelcomeMessagesFeature ||
-            request.Trigger.TriggerId == RulesEngineCatalogueV1.PlayerConnectedTrigger);
+    private static string? GetStartRequestValidationError(Guid gameServerId, StartRuleFeatureExecutionDto? request)
+    {
+        if (gameServerId == Guid.Empty)
+        {
+            return "GameServerId must not be empty.";
+        }
+        if (request is null)
+        {
+            return "Request body is required.";
+        }
+        if (request.Trigger is not { } trigger)
+        {
+            return "Trigger is required.";
+        }
+        if (trigger.GameServerId != gameServerId)
+        {
+            return "Trigger.GameServerId must match the route GameServerId.";
+        }
+        if (trigger.ConnectionId == Guid.Empty || trigger.TriggerOccurrenceId == Guid.Empty || trigger.ObservationId == Guid.Empty)
+        {
+            return "Trigger.ConnectionId, TriggerOccurrenceId and ObservationId must not be empty.";
+        }
+        if (trigger.ProtocolVersion != 1)
+        {
+            return "Trigger.ProtocolVersion must be 1.";
+        }
+        if (!Enum.IsDefined(trigger.GameType) || trigger.OccurredAtUtc == default)
+        {
+            return "Trigger.GameType must be defined and Trigger.OccurredAtUtc must be set.";
+        }
+        if (trigger.TriggerId is not ("player.connected" or "player.ip-resolved"))
+        {
+            return "Trigger.TriggerId must be player.connected or player.ip-resolved.";
+        }
+        if (!ValidTriggerRuntime(trigger))
+        {
+            return "Trigger.Runtime must have an ID, version, protocol version 1, nonempty instance ID and start time, and an identity model consistent with Trigger.ConnectionGeneration.";
+        }
+        if (string.IsNullOrWhiteSpace(request.FeatureId) || request.FeatureId.Length > 64)
+        {
+            return "FeatureId is required and must not exceed 64 characters.";
+        }
+        if (string.IsNullOrWhiteSpace(request.RuleSetRevision) || request.RuleSetRevision.Length > 128)
+        {
+            return "RuleSetRevision is required and must not exceed 128 characters.";
+        }
+        if (!ValidJsonObject(request.FrozenRulesJson))
+        {
+            return "FrozenRulesJson must be a JSON object.";
+        }
+        if (!ValidCoordination(request.Coordination, trigger))
+        {
+            return "Coordination requires DueAtUtc within 0-60 seconds of Trigger.OccurredAtUtc, ExpiresAtUtc after DueAtUtc and within 900 seconds of occurrence, unique nonempty predecessor IDs, and WaitingReason of at most 1024 characters.";
+        }
+        if (request.FeatureId == RulesEngineCatalogueV1.WelcomeMessagesFeature &&
+            trigger.TriggerId != RulesEngineCatalogueV1.PlayerConnectedTrigger)
+        {
+            return "The welcome-messages feature requires the player.connected trigger.";
+        }
+        return null;
+    }
 
     private static bool SameConnectionIdentity(RuleTriggerEnvelope original, RuleTriggerEnvelope incoming) =>
         original.GameServerId == incoming.GameServerId &&

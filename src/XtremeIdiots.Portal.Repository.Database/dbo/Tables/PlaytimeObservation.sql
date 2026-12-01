@@ -40,3 +40,9 @@ GO
 CREATE INDEX [IX_PlaytimeObservation_Server_Event]
     ON [dbo].[PlaytimeObservation]([ServerId], [EventUtc] DESC);
 GO
+
+CREATE INDEX [IX_PlaytimeObservation_LatestRoster]
+    ON [dbo].[PlaytimeObservation]([ServerId], [EventUtc] DESC, [ProducerSequence] DESC)
+    INCLUDE ([ProducerEpoch])
+    WHERE [Kind] = 4 AND [Outcome] = 1;
+GO
