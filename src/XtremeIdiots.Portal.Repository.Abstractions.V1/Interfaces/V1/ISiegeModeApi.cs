@@ -7,6 +7,7 @@ public interface ISiegeModeApi
 {
     Task<ApiResult<SiegeSessionDto>> StartSession(Guid gameServerId, StartSiegeSessionDto request, CancellationToken cancellationToken = default);
     Task<ApiResult<SiegeSessionDto>> GetCurrentSession(Guid gameServerId, CancellationToken cancellationToken = default);
+    Task<ApiResult<CollectionModel<SiegeSessionDto>>> GetCurrentSessions(CurrentSiegeSessionsQueryDto request, CancellationToken cancellationToken = default);
     Task<ApiResult<CollectionModel<SiegeSessionDto>>> GetSessions(Guid gameServerId, int skipEntries, int takeEntries, CancellationToken cancellationToken = default);
     Task<ApiResult<SiegeSessionDto>> EndSession(Guid gameServerId, Guid sessionId, ChangeSiegeSessionDto request, CancellationToken cancellationToken = default);
     Task<ApiResult<SiegeSessionDto>> ExtendSession(Guid gameServerId, Guid sessionId, ChangeSiegeSessionDto request, CancellationToken cancellationToken = default);

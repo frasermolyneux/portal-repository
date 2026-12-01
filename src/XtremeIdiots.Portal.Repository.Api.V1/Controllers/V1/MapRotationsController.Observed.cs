@@ -167,9 +167,12 @@ public partial class MapRotationsController
     }
 
     [HttpDelete("map-rotations/observed/unassigned")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> CleanupUnassignedObservedRotations(CancellationToken cancellationToken = default)
-        => (await ((IMapRotationsApi)this).CleanupUnassignedObservedRotations(cancellationToken).ConfigureAwait(false)).ToHttpResult();
+    {
+        var response = await ((IMapRotationsApi)this).CleanupUnassignedObservedRotations(cancellationToken).ConfigureAwait(false);
+        return StatusCode((int)response.StatusCode, response.Result);
+    }
 
     Task<ApiResult> IMapRotationsApi.CleanupUnassignedObservedRotations(CancellationToken cancellationToken) =>
         ExecuteMutationAsync(async () =>

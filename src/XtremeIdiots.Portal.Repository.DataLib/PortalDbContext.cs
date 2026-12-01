@@ -537,6 +537,8 @@ public partial class PortalDbContext : DbContext
         {
             entity.HasKey(e => e.ObservationId).HasName("PK_dbo.PlaytimeObservation");
 
+            entity.HasIndex(e => new { e.ServerId, e.EventUtc, e.ProducerSequence }, "IX_PlaytimeObservation_LatestRoster").HasFilter("[Kind] = 4 AND [Outcome] = 1");
+
             entity.HasIndex(e => new { e.ServerId, e.ProducerEpoch, e.ProducerSequence }, "UX_PlaytimeObservation_ProducerSequence")
                 .IsUnique()
                 .HasFilter("[ProducerEpoch] IS NOT NULL AND [ProducerSequence] IS NOT NULL");

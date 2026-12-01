@@ -147,6 +147,15 @@ IP-resolution trigger or configuration revision on the same connection. The dura
 is keyed by game-server ID, connection ID, feature ID, and optional Siege session ID. Repeated starts
 return the original frozen trigger/rules and cursor, even when the observation occurrence or current
 configuration changes; a different runtime/player/slot identity for that connection conflicts.
+Execution-start controller validation failures return HTTP 400 with the established `ApiResponse` error
+envelope, code `INVALID_REQUEST`, and a fixed field-specific message. The same message is logged
+at Warning as `ValidationReason` on the correlated Repository request. These diagnostics do not
+include submitted player identities, IP addresses, frozen rules, or waiting-reason values.
+Earlier request-binding and automatic model-validation failures (such as an empty body or
+malformed JSON) retain the framework validation response and do not reach this warning log.
+Coordination timing remains relative to `Trigger.OccurredAtUtc`: due time is within 0-60 seconds,
+expiry is strictly after due time and no more than 900 seconds after occurrence. A welcome
+execution requires `player.connected`; validation does not permit starting it on `player.ip-resolved`.
 Frozen trigger/rules, decision, and execution cursor are stored before an action is claimed. A pending
 remote result blocks only its feature execution until correlated outcome continuation.
 
@@ -653,6 +662,25 @@ durably track rule actions, including Siege actions. `IRuleExecutionsApi.CreateF
 provides the timestamped GUID/IP baseline and observed-history facts used by the shared matcher.
 Session `actionCount` counts generic rule action claims associated with the session, across all
 outcomes.
+
+`ISiegeModeApi.GetCurrentSessions(CurrentSiegeSessionsQueryDto)` posts
+`{"gameServerIds":["<authorized-server-id>"]}` to `v1/siege-sessions/current`.
+The explicit scope must contain 1-1000 nonempty GUIDs; omitted, null, empty, malformed
+or oversized scope returns 400 and never means all servers. Duplicate IDs are treated
+as one scope. Callers must authorize each server before supplying its ID; the API
+retains the ServiceAccount role requirement. Web callers with no authorized servers
+should skip the request.
+
+The response is `ApiResponse<CollectionModel<SiegeSessionDto>>` (`data.items`), with no
+pagination. It contains only unended sessions whose expiry is strictly after the
+read's captured UTC time, on nondeleted servers whose current game type matches the
+session. This matches `GetCurrentSession`; servers with no qualifying session,
+including unknown IDs, contribute no item. Multiple qualifying sessions for a server
+remain an error, not an arbitrary selection. The bounded lookup uses one scoped
+database query, including action counts, with cancellation and no cache. An empty
+successful collection means no current sessions in that scope; an HTTP, transport or
+database failure must not be presented as an empty successful result. Historical
+`SearchSessions` is not a substitute for this current-session lookup.
 
 ### Legacy Siege action retirement
 
