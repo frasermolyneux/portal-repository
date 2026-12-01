@@ -1,10 +1,14 @@
 using System.Globalization;
+using System.Net;
 using Microsoft.Extensions.Logging;
 using MX.Api.Abstractions;
 using MX.Api.Client;
 using MX.Api.Client.Auth;
 using MX.Api.Client.Extensions;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using RestSharp;
+using XtremeIdiots.Portal.Repository.Abstractions.Constants.V1;
 using XtremeIdiots.Portal.Repository.Abstractions.Interfaces.V1;
 using XtremeIdiots.Portal.Repository.Abstractions.Models.V1;
 using XtremeIdiots.Portal.Repository.Abstractions.Models.V1.AdminActions;
@@ -147,12 +151,44 @@ public sealed class RuleExecutionsApi(
         CancellationToken cancellationToken = default) =>
         Send<RuleFeatureExecutionDto>($"v1/game-servers/{gameServerId}/rule-executions/{executionId}", Method.Get, null, cancellationToken);
 
-    public Task<ApiResult<RuleFeatureExecutionDto>> UpdateProgress(
+    public async Task<ApiResult<RuleFeatureExecutionDto>> UpdateProgress(
         Guid gameServerId,
         Guid executionId,
         UpdateRuleFeatureExecutionProgressDto request,
-        CancellationToken cancellationToken = default) =>
-        Send<RuleFeatureExecutionDto>($"v1/game-servers/{gameServerId}/rule-executions/{executionId}/progress", Method.Put, request, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        var httpRequest = await CreateRequestAsync(
+            $"v1/game-servers/{gameServerId}/rule-executions/{executionId}/progress", Method.Put, cancellationToken).ConfigureAwait(false);
+        if (request is not null)
+        {
+            httpRequest.AddJsonBody(request);
+        }
+        var response = await ExecuteAsync(httpRequest, cancellationToken, ShouldRetryProgressResponse).ConfigureAwait(false);
+        return response.ToApiResult<RuleFeatureExecutionDto>();
+    }
+
+    private static bool ShouldRetryProgressResponse(RestResponse response)
+    {
+        if (response.StatusCode != HttpStatusCode.Conflict || string.IsNullOrWhiteSpace(response.Content))
+        {
+            return true;
+        }
+        try
+        {
+            var envelope = JObject.Parse(response.Content, new JsonLoadSettings
+            {
+                DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error
+            });
+            return envelope["errors"] is not JArray { Count: 1 } errors ||
+                errors[0] is not JObject error || error["code"]?.Type != JTokenType.String ||
+                error["code"]!.Value<string>() != ApiErrorCodes.RuleExecutionStaleVersion;
+        }
+        catch (JsonException)
+        {
+            // Unclassified responses retain the shared retry policy.
+            return true;
+        }
+    }
 
     public Task<ApiResult<RuleActionClaimResultDto>> ClaimAction(
         Guid gameServerId,
