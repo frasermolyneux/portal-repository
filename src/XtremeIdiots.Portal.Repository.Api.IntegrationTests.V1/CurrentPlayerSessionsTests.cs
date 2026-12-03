@@ -93,7 +93,13 @@ public class CurrentPlayerSessionsTests(CustomWebApplicationFactory factory) : I
         using var response = await client.GetAsync("/openapi/v1.0.json");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var document = JObject.Parse(await response.Content.ReadAsStringAsync());
-        Assert.NotNull(document["paths"]!["/playtime/leaderboard"]!["get"]);
+        var leaderboardSchema = document["paths"]!["/playtime/leaderboard"]!["get"]!
+            ["responses"]!["200"]!["content"]!["application/json"]!["schema"]!;
+        var leaderboardReference = leaderboardSchema["$ref"]!.Value<string>()!;
+        var leaderboardEnvelope = document["components"]!["schemas"]![leaderboardReference.Split('/').Last()]!;
+        var leaderboardDataReference = leaderboardEnvelope["properties"]!["data"]!["$ref"]!.Value<string>()!;
+        var leaderboardData = document["components"]!["schemas"]![leaderboardDataReference.Split('/').Last()]!;
+        Assert.NotNull(leaderboardData["properties"]!["entries"]);
         var schema = document["paths"]!["/servers/{serverId}/playtime/current-sessions:batch"]!["post"]!
             ["responses"]!["200"]!["content"]!["application/json"]!["schema"]!;
         var reference = schema["$ref"]!.Value<string>()!;

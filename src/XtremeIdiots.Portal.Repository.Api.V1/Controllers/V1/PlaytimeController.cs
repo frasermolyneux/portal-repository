@@ -572,7 +572,7 @@ public sealed class PlaytimeController : ControllerBase, IPlaytimeApi
             : 0;
 
     [HttpGet("playtime/leaderboard")]
-    [ProducesResponseType<PlaytimeLeaderboardDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiResponse<PlaytimeLeaderboardDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetLeaderboard([FromQuery] int take = 10, CancellationToken cancellationToken = default)
     {
