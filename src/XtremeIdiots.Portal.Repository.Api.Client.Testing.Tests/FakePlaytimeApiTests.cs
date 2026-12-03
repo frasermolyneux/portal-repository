@@ -7,6 +7,19 @@ namespace XtremeIdiots.Portal.Repository.Api.Client.Testing.Tests;
 public class FakePlaytimeApiTests
 {
     [Fact]
+    public async Task Leaderboard_CanBeConfiguredLimitedAndReset()
+    {
+        var fake = new FakePlaytimeApi().SetLeaderboard(new PlaytimeLeaderboardDto
+        {
+            Entries = [new() { PlayerId = Guid.NewGuid() }, new() { PlayerId = Guid.NewGuid() }]
+        });
+        Assert.Single((await fake.GetLeaderboard(1)).Result!.Data!.Entries);
+        Assert.Equal(HttpStatusCode.BadRequest, (await fake.GetLeaderboard(0)).StatusCode);
+        fake.Reset();
+        Assert.Empty((await fake.GetLeaderboard()).Result!.Data!.Entries);
+    }
+
+    [Fact]
     public async Task CurrentSessions_AreConfiguredPerServerAndReset()
     {
         var fake = new FakePlaytimeApi();

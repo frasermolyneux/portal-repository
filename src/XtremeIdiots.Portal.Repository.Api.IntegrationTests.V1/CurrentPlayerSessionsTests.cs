@@ -12,6 +12,48 @@ namespace XtremeIdiots.Portal.Repository.Api.IntegrationTests.V1;
 public class CurrentPlayerSessionsTests(CustomWebApplicationFactory factory) : IClassFixture<CustomWebApplicationFactory>
 {
     [Fact]
+    public async Task Leaderboard_ReturnsVersionedEnvelopeAndValidatesLimit()
+    {
+        var playerId = Guid.NewGuid();
+        var serverId = Guid.NewGuid();
+        var sessionId = Guid.NewGuid();
+        var start = DateTime.UtcNow.AddMinutes(-5);
+        factory.SeedDatabase(db =>
+        {
+            db.Players.Add(new Player { PlayerId = playerId, Username = "Leaderboard player" });
+            db.GameServers.Add(new GameServer { GameServerId = serverId, Title = "Server", Hostname = "localhost", BanFileRootPath = "/" });
+            db.PlayerSessions.Add(new PlayerSession
+            {
+                SessionId = sessionId,
+                PlayerId = playerId,
+                ServerId = serverId,
+                IsBot = false,
+                StartUtc = start,
+                LastConfirmedUtc = start.AddSeconds(73)
+            });
+            db.PlayerSessionMapSegments.Add(new PlayerSessionMapSegment
+            {
+                SegmentId = Guid.NewGuid(),
+                SessionId = sessionId,
+                StartUtc = start,
+                EndUtc = start.AddSeconds(73)
+            });
+            db.SaveChanges();
+        });
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync("/v1.0/playtime/leaderboard?take=1");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var content = await response.Content.ReadAsStringAsync();
+        var envelope = JsonConvert.DeserializeObject<ApiResponse<PlaytimeLeaderboardDto>>(content);
+        var entry = Assert.Single(envelope!.Data!.Entries);
+        Assert.Equal(playerId, entry.PlayerId);
+        Assert.Equal(73, entry.MeasuredSeconds);
+        Assert.Equal("unknown", envelope.Data.TrackingCoverage);
+        using var invalid = await client.GetAsync("/v1.0/playtime/leaderboard?take=0");
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+    }
+
+    [Fact]
     public async Task Batch_ReturnsObservedDurationInApiEnvelope()
     {
         var playerId = Guid.NewGuid();
@@ -51,6 +93,7 @@ public class CurrentPlayerSessionsTests(CustomWebApplicationFactory factory) : I
         using var response = await client.GetAsync("/openapi/v1.0.json");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var document = JObject.Parse(await response.Content.ReadAsStringAsync());
+        Assert.NotNull(document["paths"]!["/playtime/leaderboard"]!["get"]);
         var schema = document["paths"]!["/servers/{serverId}/playtime/current-sessions:batch"]!["post"]!
             ["responses"]!["200"]!["content"]!["application/json"]!["schema"]!;
         var reference = schema["$ref"]!.Value<string>()!;

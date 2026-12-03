@@ -17,6 +17,16 @@ public class PlaytimeApi : BaseApi<RepositoryApiClientOptions>, IPlaytimeApi
     {
     }
 
+    public async Task<ApiResult<PlaytimeLeaderboardDto>> GetLeaderboard(
+        int take = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var request = await CreateRequestAsync("v1/playtime/leaderboard", Method.Get, cancellationToken).ConfigureAwait(false);
+        request.AddQueryParameter("take", take.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var response = await ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
+        return response.ToApiResult<PlaytimeLeaderboardDto>();
+    }
+
     public async Task<ApiResult<PlaytimeObservationBatchResultDto>> BatchObservations(
         PlaytimeObservationBatchDto dto,
         CancellationToken cancellationToken = default)

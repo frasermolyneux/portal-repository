@@ -571,6 +571,112 @@ public sealed class PlaytimeController : ControllerBase, IPlaytimeApi
             ? (session.LastConfirmedUtc - session.StartUtc).Ticks / TimeSpan.TicksPerSecond
             : 0;
 
+    [HttpGet("playtime/leaderboard")]
+    [ProducesResponseType<PlaytimeLeaderboardDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetLeaderboard([FromQuery] int take = 10, CancellationToken cancellationToken = default)
+    {
+        var response = await ((IPlaytimeApi)this).GetLeaderboard(take, cancellationToken).ConfigureAwait(false);
+        return response.ToHttpResult();
+    }
+
+    async Task<ApiResult<PlaytimeLeaderboardDto>> IPlaytimeApi.GetLeaderboard(int take, CancellationToken cancellationToken)
+    {
+        if (take is < 1 or > 100)
+        {
+            return new ApiResult<PlaytimeLeaderboardDto>(HttpStatusCode.BadRequest);
+        }
+
+        List<PlaytimeLeaderboardEntryDto> entries;
+        if (context.Database.IsSqlServer())
+        {
+            var rows = await context.Database.SqlQueryRaw<PlaytimeLeaderboardRow>(
+                """
+                WITH durations AS
+                (
+                    SELECT session.PlayerId, session.IsBot,
+                           CONVERT(decimal(38, 0), DATEDIFF_BIG(NANOSECOND, segment.StartUtc, segment.EndUtc)) AS Nanoseconds
+                    FROM dbo.PlayerSessionMapSegment AS segment
+                    INNER JOIN dbo.PlayerSession AS session ON session.SessionId = segment.SessionId
+                    WHERE segment.UnknownMap = 0 AND segment.EndUtc > segment.StartUtc
+                      AND (session.IsBot = 0 OR session.IsBot IS NULL)
+                ),
+                totals AS
+                (
+                    SELECT PlayerId, SUM(Nanoseconds) AS TotalNs,
+                           SUM(CASE WHEN IsBot IS NULL THEN Nanoseconds ELSE 0 END) AS UnclassifiedNs
+                    FROM durations GROUP BY PlayerId
+                ),
+                ranked AS
+                (
+                    SELECT TOP (@Take) PlayerId,
+                           CONVERT(bigint, (TotalNs - TotalNs % 1000000000) / 1000000000) AS MeasuredSeconds,
+                           CONVERT(bigint, (UnclassifiedNs - UnclassifiedNs % 1000000000) / 1000000000) AS UnclassifiedPlayerSeconds,
+                           CAST(CASE WHEN UnclassifiedNs = 0 THEN 1 ELSE 0 END AS bit) AS HumanOnlyCoverage
+                    FROM totals
+                    WHERE TotalNs >= 1000000000
+                    ORDER BY (TotalNs - TotalNs % 1000000000) DESC, PlayerId
+                )
+                SELECT ranked.PlayerId, player.Username, player.GameType, ranked.MeasuredSeconds,
+                       ranked.UnclassifiedPlayerSeconds, ranked.HumanOnlyCoverage
+                FROM ranked INNER JOIN dbo.Players AS player ON player.PlayerId = ranked.PlayerId
+                ORDER BY ranked.MeasuredSeconds DESC, ranked.PlayerId
+                """, new SqlParameter("@Take", SqlDbType.Int) { Value = take })
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            entries = rows.Select(x => new PlaytimeLeaderboardEntryDto
+            {
+                PlayerId = x.PlayerId,
+                Username = x.Username,
+                GameType = (GameType)x.GameType,
+                MeasuredSeconds = x.MeasuredSeconds,
+                UnclassifiedPlayerSeconds = x.UnclassifiedPlayerSeconds,
+                HumanOnlyCoverage = x.HumanOnlyCoverage
+            }).ToList();
+        }
+        else
+        {
+            var segments = await context.PlayerSessionMapSegments.AsNoTracking()
+                .Where(x => !x.UnknownMap && x.EndUtc > x.StartUtc && x.Session.IsBot != true)
+                .Select(x => new
+                {
+                    x.Session.PlayerId,
+                    x.Session.Player.Username,
+                    x.Session.Player.GameType,
+                    x.Session.IsBot,
+                    x.StartUtc,
+                    x.EndUtc
+                }).ToListAsync(cancellationToken).ConfigureAwait(false);
+            entries = segments.GroupBy(x => new { x.PlayerId, x.Username, x.GameType })
+                .Select(group =>
+                {
+                    var totalTicks = group.Sum(x => (decimal)(x.EndUtc - x.StartUtc).Ticks);
+                    var unclassifiedTicks = group.Where(x => x.IsBot is null).Sum(x => (decimal)(x.EndUtc - x.StartUtc).Ticks);
+                    return new PlaytimeLeaderboardEntryDto
+                    {
+                        PlayerId = group.Key.PlayerId,
+                        Username = group.Key.Username,
+                        GameType = (GameType)group.Key.GameType,
+                        MeasuredSeconds = (long)(totalTicks / TimeSpan.TicksPerSecond),
+                        UnclassifiedPlayerSeconds = (long)(unclassifiedTicks / TimeSpan.TicksPerSecond),
+                        HumanOnlyCoverage = unclassifiedTicks == 0
+                    };
+                })
+                .Where(x => x.MeasuredSeconds > 0)
+                .OrderByDescending(x => x.MeasuredSeconds)
+                .ThenBy(x => new System.Data.SqlTypes.SqlGuid(x.PlayerId))
+                .Take(take).ToList();
+        }
+
+        var dataThrough = await context.PlaytimeObservations.AsNoTracking()
+            .Where(x => x.Outcome == (byte)PlaytimeObservationOutcome.Accepted)
+            .Select(x => (DateTime?)x.EventUtc).MaxAsync(cancellationToken).ConfigureAwait(false);
+        return new ApiResponse<PlaytimeLeaderboardDto>(new PlaytimeLeaderboardDto
+        {
+            Entries = entries,
+            DataThroughUtc = dataThrough is null ? null : DateTime.SpecifyKind(dataThrough.Value, DateTimeKind.Utc)
+        }).ToApiResult();
+    }
+
     [HttpGet("playtime/totals")]
     [ProducesResponseType<PlaytimeTotalsDto>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -2329,6 +2435,16 @@ public sealed class PlaytimeController : ControllerBase, IPlaytimeApi
         public long UnclassifiedSeconds { get; set; }
         public bool HasKnownNonBot { get; set; }
         public bool HasUnclassified { get; set; }
+    }
+
+    private sealed class PlaytimeLeaderboardRow
+    {
+        public Guid PlayerId { get; set; }
+        public string? Username { get; set; }
+        public int GameType { get; set; }
+        public long MeasuredSeconds { get; set; }
+        public long UnclassifiedPlayerSeconds { get; set; }
+        public bool HumanOnlyCoverage { get; set; }
     }
 
     private static List<RosterResolution> DeserializeRosterResolutions(string? json)
