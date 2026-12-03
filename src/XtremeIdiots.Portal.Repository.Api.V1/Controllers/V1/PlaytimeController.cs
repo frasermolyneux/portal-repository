@@ -667,9 +667,29 @@ public sealed class PlaytimeController : ControllerBase, IPlaytimeApi
                 .Take(take).ToList();
         }
 
-        var dataThrough = await context.PlaytimeObservations.AsNoTracking()
-            .Where(x => x.Outcome == (byte)PlaytimeObservationOutcome.Accepted)
-            .Select(x => (DateTime?)x.EventUtc).MaxAsync(cancellationToken).ConfigureAwait(false);
+        DateTime? dataThrough;
+        if (context.Database.IsSqlServer())
+        {
+            var watermarks = await context.Database.SqlQueryRaw<PlaytimeLeaderboardWatermark>(
+                """
+                SELECT MAX(latest.EventUtc) AS DataThroughUtc
+                FROM dbo.GameServers AS server
+                OUTER APPLY
+                (
+                    SELECT TOP (1) observation.EventUtc
+                    FROM dbo.PlaytimeObservation AS observation
+                    WHERE observation.ServerId = server.GameServerId AND observation.Outcome = 1
+                    ORDER BY observation.EventUtc DESC
+                ) AS latest
+                """).ToListAsync(cancellationToken).ConfigureAwait(false);
+            dataThrough = watermarks.Single().DataThroughUtc;
+        }
+        else
+        {
+            dataThrough = await context.PlaytimeObservations.AsNoTracking()
+                .Where(x => x.Outcome == (byte)PlaytimeObservationOutcome.Accepted)
+                .Select(x => (DateTime?)x.EventUtc).MaxAsync(cancellationToken).ConfigureAwait(false);
+        }
         return new ApiResponse<PlaytimeLeaderboardDto>(new PlaytimeLeaderboardDto
         {
             Entries = entries,
@@ -2445,6 +2465,11 @@ public sealed class PlaytimeController : ControllerBase, IPlaytimeApi
         public long MeasuredSeconds { get; set; }
         public long UnclassifiedPlayerSeconds { get; set; }
         public bool HumanOnlyCoverage { get; set; }
+    }
+
+    private sealed class PlaytimeLeaderboardWatermark
+    {
+        public DateTime? DataThroughUtc { get; set; }
     }
 
     private static List<RosterResolution> DeserializeRosterResolutions(string? json)
