@@ -10,6 +10,22 @@ namespace XtremeIdiots.Portal.Repository.Api.Client.Testing.Fakes;
 public class FakePlaytimeApi : IPlaytimeApi
 {
     private readonly ConcurrentDictionary<(Guid ServerId, Guid PlayerId), CurrentPlayerSessionResultDto> currentSessions = new();
+    private PlaytimeLeaderboardDto leaderboard = new();
+
+    public FakePlaytimeApi SetLeaderboard(PlaytimeLeaderboardDto value)
+    {
+        leaderboard = value ?? throw new ArgumentNullException(nameof(value));
+        return this;
+    }
+
+    public Task<ApiResult<PlaytimeLeaderboardDto>> GetLeaderboard(int take = 10, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(take is < 1 or > 100
+            ? new ApiResult<PlaytimeLeaderboardDto>(HttpStatusCode.BadRequest)
+            : new ApiResult<PlaytimeLeaderboardDto>(HttpStatusCode.OK, new ApiResponse<PlaytimeLeaderboardDto>(
+                leaderboard with { Entries = leaderboard.Entries.Take(take).ToList() })));
+    }
 
     public FakePlaytimeApi SetCurrentSession(Guid serverId, CurrentPlayerSessionResultDto result)
     {
@@ -20,6 +36,7 @@ public class FakePlaytimeApi : IPlaytimeApi
     public FakePlaytimeApi Reset()
     {
         currentSessions.Clear();
+        leaderboard = new();
         return this;
     }
 

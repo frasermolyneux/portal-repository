@@ -170,3 +170,20 @@ public record PlaytimeTotalsDto
     [JsonProperty] public string? MapName { get; init; }
     [JsonProperty] public IReadOnlyList<PlaytimeCoverageReportDto> CoverageReports { get; init; } = [];
 }
+
+public record PlaytimeLeaderboardDto
+{
+    [JsonProperty] public IReadOnlyList<PlaytimeLeaderboardEntryDto> Entries { get; init; } = [];
+    [JsonProperty] public string TrackingCoverage { get; init; } = "unknown";
+    [JsonProperty] public DateTime? DataThroughUtc { get; init; }
+}
+
+public record PlaytimeLeaderboardEntryDto
+{
+    [JsonProperty] public Guid PlayerId { get; init; }
+    [JsonProperty] public string? Username { get; init; }
+    [JsonProperty] public GameType GameType { get; init; }
+    [JsonProperty] public long MeasuredSeconds { get; init; }
+    [JsonProperty] public long UnclassifiedPlayerSeconds { get; init; }
+    [JsonProperty] public bool HumanOnlyCoverage { get; init; }
+}

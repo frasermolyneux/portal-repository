@@ -6,6 +6,11 @@ namespace XtremeIdiots.Portal.Repository.Abstractions.Interfaces.V1;
 
 public interface IPlaytimeApi
 {
+    Task<ApiResult<PlaytimeLeaderboardDto>> GetLeaderboard(
+        int take = 10,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("This playtime API implementation does not provide a leaderboard.");
+
     Task<ApiResult<PlaytimeObservationBatchResultDto>> BatchObservations(
         PlaytimeObservationBatchDto dto,
         CancellationToken cancellationToken = default);
