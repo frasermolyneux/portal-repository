@@ -18,6 +18,22 @@ namespace XtremeIdiots.Portal.Repository.Api.Client.Tests.V1;
 public class UserProfileApiQuerySerializationTests
 {
     [Fact]
+    public async Task Leaderboard_UsesExpectedRouteAndForwardsCancellation()
+    {
+        var rest = new CapturingRestClientService();
+        var api = new PlaytimeApi(NullLogger<BaseApi<RepositoryApiClientOptions>>.Instance,
+            new FakeTokenProvider(), rest, CreateOptions());
+        using var cancellation = new CancellationTokenSource();
+
+        await api.GetLeaderboard(25, cancellation.Token);
+
+        Assert.Equal("v1/playtime/leaderboard", rest.LastResource);
+        Assert.Equal(Method.Get, rest.LastRequest!.Method);
+        Assert.Equal("25", rest.Query["take"]);
+        Assert.Equal(cancellation.Token, rest.LastCancellationToken);
+    }
+
+    [Fact]
     public async Task CurrentSessions_UsesServerScopedPostAndForwardsCancellation()
     {
         var rest = new CapturingRestClientService();
