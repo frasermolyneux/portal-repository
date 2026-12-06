@@ -61,7 +61,7 @@ jobs:
         run: dotnet test .\src\XtremeIdiots.Portal.Repository.Api.Tests.V1\XtremeIdiots.Portal.Repository.Api.Tests.V1.csproj --filter "FullyQualifiedName~PlaytimeQuerySqlTests" --logger "console;verbosity=detailed" --logger "trx" --results-directory TestResults\Playtime
       - name: Preserve playtime SQL plans and measurements
         if: success() || failure()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: playtime-sql-evidence
           path: TestResults/Playtime
