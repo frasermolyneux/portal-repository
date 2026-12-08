@@ -57,6 +57,17 @@ dotnet test src\XtremeIdiots.Portal.Repository.Api.Tests.V1 --filter "FullyQuali
 
 ## Profile archival coverage
 
+Role claim creation, replacement (including an empty replacement) and permitted deletion
+reconcile all active linked players through the existing system-tag projector, within the
+profile lifecycle transaction/lock. Projection uses only system-generated claims and matches
+game-scoped roles against each player's game; custom tags are left alone. Direct deletion of
+system-generated claims remains rejected: sync revokes those roles through replacement.
+Claim approval and owner unlink already use the same projector; forced unlink now removes
+all system tags rather than only `verified-player`. Profile archival removes system tags,
+and maintenance reconciliation remains available for historical repair.
+`UserProfileControllerTests` covers immediate demotion/revocation across linked games and
+role addition, without waiting for maintenance.
+
 `FakeUserProfileApi` supports `ArchiveUserProfile` and
 `GetUserProfileIncludingArchived`; default reads exclude archived profiles and
 archived identifiers remain reserved. Its archive operation returns 200 for the

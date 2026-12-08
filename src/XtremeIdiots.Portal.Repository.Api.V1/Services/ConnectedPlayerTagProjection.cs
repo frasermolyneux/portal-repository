@@ -9,6 +9,15 @@ internal static class ConnectedPlayerTagProjection
     private static readonly string[] Names =
         ["verified-player", "senior-admin", "head-admin", "game-admin", "moderator", "clan-member"];
 
+    public static async Task RemoveAsync(PortalDbContext context, Guid playerId, CancellationToken cancellationToken)
+    {
+        var assignments = await context.PlayerTags
+            .Where(assignment => assignment.PlayerId == playerId && assignment.Tag != null && Names.Contains(assignment.Tag.Name))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        context.PlayerTags.RemoveRange(assignments);
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     public static async Task ReconcileAsync(PortalDbContext context, Guid playerId, CancellationToken cancellationToken)
     {
         var tags = await context.Tags.Where(t => Names.Contains(t.Name)).ToListAsync(cancellationToken).ConfigureAwait(false);

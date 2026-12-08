@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Xunit;
 using XtremeIdiots.Portal.Repository.Abstractions.Constants.V1;
 using XtremeIdiots.Portal.Repository.Abstractions.Interfaces.V1;
@@ -1030,6 +1031,92 @@ public class UserProfileControllerTests
         var statusCodeResult = Assert.IsType<StatusCodeResult>(result);
         Assert.Equal(StatusCodes.Status200OK, statusCodeResult.StatusCode);
         Assert.Empty(context.UserProfileClaims.Where(c => c.UserProfileId == userProfileId));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SetUserProfileClaims_ReprojectsAllLinkedPlayers_OnDemotionOrRevocation(bool demote)
+    {
+        using var context = DbContextHelper.CreateInMemoryContext();
+        var (userProfileId, cod4PlayerId, cod2PlayerId, customTagId) = await SeedLinkedRolePlayers(context);
+        var claims = demote
+            ? new List<CreateUserProfileClaimDto> { new(userProfileId, UserProfileClaimType.Moderator, GameType.CallOfDuty4.ToString(), true) }
+            : [];
+
+        var result = await ((IUserProfileApi)CreateController(context)).SetUserProfileClaims(userProfileId, claims);
+        await context.PlayerTags.Include(assignment => assignment.Tag).LoadAsync();
+
+        Assert.Equal(HttpStatusCode.OK, result.StatusCode);
+        Assert.DoesNotContain(context.PlayerTags, assignment => assignment.Tag!.Name == "senior-admin");
+        Assert.Equal(demote ? 1 : 0, context.PlayerTags.Count(assignment => assignment.Tag!.Name == "moderator"));
+        Assert.DoesNotContain(context.PlayerTags, assignment =>
+            assignment.PlayerId == cod2PlayerId && assignment.Tag!.Name == "moderator");
+        Assert.Contains(context.PlayerTags, assignment => assignment.PlayerId == cod4PlayerId && assignment.TagId == customTagId);
+        Assert.Equal(2, context.PlayerTags.Count(assignment => assignment.Tag!.Name == "verified-player"));
+    }
+
+    [Fact]
+    public async Task CreateUserProfileClaim_ReprojectsNewSystemRole_ForLinkedPlayers()
+    {
+        using var context = DbContextHelper.CreateInMemoryContext();
+        var (userProfileId, cod4PlayerId, cod2PlayerId, _) = await SeedLinkedRolePlayers(context);
+
+        var result = await ((IUserProfileApi)CreateController(context)).CreateUserProfileClaim(userProfileId,
+            [new(userProfileId, UserProfileClaimType.HeadAdmin, GameType.CallOfDuty4.ToString(), true)]);
+        await context.PlayerTags.Include(assignment => assignment.Tag).LoadAsync();
+
+        Assert.Equal(HttpStatusCode.Created, result.StatusCode);
+        Assert.Contains(context.PlayerTags, assignment => assignment.PlayerId == cod4PlayerId && assignment.Tag!.Name == "head-admin");
+        Assert.DoesNotContain(context.PlayerTags, assignment => assignment.PlayerId == cod2PlayerId && assignment.Tag!.Name == "head-admin");
+        Assert.Equal(2, context.PlayerTags.Count(assignment => assignment.Tag!.Name == "senior-admin"));
+    }
+
+    private static async Task<(Guid UserProfileId, Guid Cod4PlayerId, Guid Cod2PlayerId, Guid CustomTagId)> SeedLinkedRolePlayers(PortalDbContext context)
+    {
+        var userProfileId = Guid.NewGuid();
+        context.UserProfiles.Add(new UserProfile
+        {
+            UserProfileId = userProfileId,
+            DisplayName = "Linked admin",
+            UserProfileClaims =
+            [
+                new UserProfileClaim
+                {
+                    UserProfileClaimId = Guid.NewGuid(),
+                    ClaimType = UserProfileClaimType.SeniorAdmin,
+                    ClaimValue = GameType.Unknown.ToString(),
+                    SystemGenerated = true
+                }
+            ]
+        });
+        var tags = new[] { "verified-player", "senior-admin", "head-admin", "game-admin", "moderator", "clan-member", "custom" }
+            .Select(name => new Tag { TagId = Guid.NewGuid(), Name = name, UserDefined = name == "custom" }).ToList();
+        context.Tags.AddRange(tags);
+        var cod4PlayerId = Guid.NewGuid();
+        var cod2PlayerId = Guid.NewGuid();
+        foreach (var (playerId, game) in new[] { (cod4PlayerId, GameType.CallOfDuty4), (cod2PlayerId, GameType.CallOfDuty2) })
+        {
+            context.Players.Add(new Player { PlayerId = playerId, GameType = (int)game, Guid = playerId.ToString(), Username = "Admin" });
+            context.ConnectedPlayerProfiles.Add(new ConnectedPlayerProfile
+            {
+                ConnectedPlayerProfileId = Guid.NewGuid(),
+                UserProfileId = userProfileId,
+                PlayerId = playerId,
+                IsActive = true,
+                LinkMethod = "ActivationCode",
+                LinkedAtUtc = DateTime.UtcNow
+            });
+            foreach (var tag in tags.Where(tag => tag.Name is "verified-player" or "senior-admin" or "custom"))
+            {
+                context.PlayerTags.Add(new PlayerTag
+                {
+                    PlayerTagId = Guid.NewGuid(), PlayerId = playerId, TagId = tag.TagId, Assigned = DateTime.UtcNow
+                });
+            }
+        }
+        await context.SaveChangesAsync();
+        return (userProfileId, cod4PlayerId, cod2PlayerId, tags.Single(tag => tag.Name == "custom").TagId);
     }
 
     [Fact]

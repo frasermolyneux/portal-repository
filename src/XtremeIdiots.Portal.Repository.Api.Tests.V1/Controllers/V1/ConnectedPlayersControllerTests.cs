@@ -601,7 +601,7 @@ public class ConnectedPlayersControllerTests
     }
 
     [Fact]
-    public async Task ForceUnlinkConnectedPlayer_WhenVerifiedTagExists_RemovesVerifiedPlayerTag()
+    public async Task ForceUnlinkConnectedPlayer_RemovesAllSystemTags_AndPreservesCustomTags()
     {
         using var context = DbContextHelper.CreateInMemoryContext();
         var connectedPlayerProfileId = Guid.NewGuid();
@@ -628,13 +628,23 @@ public class ConnectedPlayersControllerTests
             TagId = verifiedTagId,
             Assigned = DateTime.UtcNow.AddMinutes(-5),
         });
+        var customTagId = Guid.NewGuid();
+        foreach (var name in new[] { "senior-admin", "head-admin", "game-admin", "moderator", "clan-member", "custom" })
+        {
+            var tagId = name == "custom" ? customTagId : Guid.NewGuid();
+            context.Tags.Add(new Tag { TagId = tagId, Name = name, UserDefined = name == "custom" });
+            context.PlayerTags.Add(new PlayerTag
+            {
+                PlayerTagId = Guid.NewGuid(), PlayerId = playerId, TagId = tagId, Assigned = DateTime.UtcNow
+            });
+        }
         await context.SaveChangesAsync();
 
         var api = (IConnectedPlayersApi)CreateController(context);
         var result = await api.ForceUnlinkConnectedPlayer(connectedPlayerProfileId, new ForceUnlinkConnectedPlayerDto());
 
         Assert.Equal(HttpStatusCode.OK, result.StatusCode);
-        Assert.Empty(context.PlayerTags);
+        Assert.Equal(customTagId, Assert.Single(context.PlayerTags).TagId);
     }
 
     [Fact]
