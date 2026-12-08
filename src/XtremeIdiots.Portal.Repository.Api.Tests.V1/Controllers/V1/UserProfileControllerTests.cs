@@ -1111,7 +1111,10 @@ public class UserProfileControllerTests
             {
                 context.PlayerTags.Add(new PlayerTag
                 {
-                    PlayerTagId = Guid.NewGuid(), PlayerId = playerId, TagId = tag.TagId, Assigned = DateTime.UtcNow
+                    PlayerTagId = Guid.NewGuid(),
+                    PlayerId = playerId,
+                    TagId = tag.TagId,
+                    Assigned = DateTime.UtcNow
                 });
             }
         }

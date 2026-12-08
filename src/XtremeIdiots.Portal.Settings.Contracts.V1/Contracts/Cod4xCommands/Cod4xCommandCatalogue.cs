@@ -27,7 +27,7 @@ public sealed record Cod4xCommandDefinition(
 /// </summary>
 public static class Cod4xCommandCatalogueV1
 {
-    public static IReadOnlyList<Cod4xCommandDefinition> Commands { get; } = Array.AsReadOnly<Cod4xCommandDefinition>(
+    public static IReadOnlyList<Cod4xCommandDefinition> Commands { get; } = Array.AsReadOnly(
     [
         Native("cmdlist", 1, 1, "List commands."),
         Native("systeminfo", 1, 70, "Display system information."),

@@ -635,7 +635,10 @@ public class ConnectedPlayersControllerTests
             context.Tags.Add(new Tag { TagId = tagId, Name = name, UserDefined = name == "custom" });
             context.PlayerTags.Add(new PlayerTag
             {
-                PlayerTagId = Guid.NewGuid(), PlayerId = playerId, TagId = tagId, Assigned = DateTime.UtcNow
+                PlayerTagId = Guid.NewGuid(),
+                PlayerId = playerId,
+                TagId = tagId,
+                Assigned = DateTime.UtcNow
             });
         }
         await context.SaveChangesAsync();
