@@ -26,6 +26,45 @@ This package is the canonical owner of typed settings contracts for platform set
 
 Most namespace contracts use schema version `1` and support versions `0` and `1` during migration windows. Universal rules use schema version `1`; old VPN/Siege rule payloads are rejected rather than migrated or read through a compatibility path. Unknown condition IDs and JSON parameters are preserved for forward-compatible round trips.
 
+## CoD4x Command Catalogue
+
+`Contracts.Cod4xCommands.Cod4xCommandCatalogueV1.Commands` is the typed source of truth
+for canonical command names, historical aliases, provider, description and power metadata.
+`Find` resolves canonical names and aliases case-insensitively. Native registration defaults
+come from the existing CoD4x registration catalogue (SV_AddOperatorCommands, Auth_Init,
+command core and SApi, recorded 2026-06-30). The legacy `BuiltInCommandMinPowerDefaults`
+and `BuiltInCommandAliases` views retain exactly their previous names and values.
+
+`RegistrationMinPower` is nullable when a registration default is unverified.
+`ObservedMinPower` records live observations separately. `rotation` and `nextmap`
+were observed at power 1, but their provider, implementation and behavior remain unverified
+after config/archive searches; they are `ExternalUnverified` with null descriptions and
+registration defaults, not asserted to be native or XI plugin commands.
+The four XI commands are `dumpbanlist`, `dumpportalbanlist`, `portalpluginhealth` and
+`portalpluginloglevel`. Ban diagnostics expose identifiers/reasons and retain default 30;
+health/log-level registration defaults are not asserted by this contract.
+
+`RecommendedMinPower` is approved staged policy:
+
+| Power | Commands |
+|---|---|
+| 1 | cmdlist, serverinfo, ministatus, rotation, nextmap |
+| 20 | kick, AdminListCommands |
+| 30 | dumpbanlist, dumpportalbanlist |
+| 50 | tempban, permban, map, map_restart, say, screensay, tell, screentell, getss, dumpuser, undercover, record, stoprecord |
+| 70 | AdminListAdmins, systeminfo, getmodules, gametype, portalpluginhealth |
+| 98 | unban, ChangePassword, AdminRemoveAdmin, AdminAddAdmin, AdminChangePassword, AdminChangeCommandPower, exec, set, cvarlist, portalpluginloglevel |
+
+Power 98 is technical-only, above mapped senior-admin power 90. CoD4x cannot raise
+`ministatus` above 1; its `MaximumConfigurableMinPower` records that engine constraint.
+Other commands use the settings contract's power ceiling of 100.
+
+This package release does **not** apply recommendations, alter persisted global/server
+settings, change effective-setting precedence, or tighten JSON validation. Existing aliases,
+custom command keys, extension data and even unsupported desired engine powers remain
+round-trippable. Consumers must adopt descriptors explicitly in a later rollout; software
+deployment must not migrate live command-power settings implicitly.
+
 ## SFTP Authentication
 
 The `sftp` namespace supports password and private-key authentication through

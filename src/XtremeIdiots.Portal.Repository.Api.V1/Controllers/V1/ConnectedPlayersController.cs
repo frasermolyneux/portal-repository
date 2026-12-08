@@ -907,8 +907,7 @@ namespace XtremeIdiots.Portal.RepositoryWebApi.Controllers.V1
             link.UnlinkedByUserProfileId = dto.UnlinkedByUserProfileId;
 
             await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            await ReconcileConnectedPlayerTagForPlayer(link.PlayerId, cancellationToken).ConfigureAwait(false);
-            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await ConnectedPlayerTagProjection.RemoveAsync(context, link.PlayerId, cancellationToken).ConfigureAwait(false);
 
             return (new ApiResponse().ToApiResult(), link.PlayerId);
         }
