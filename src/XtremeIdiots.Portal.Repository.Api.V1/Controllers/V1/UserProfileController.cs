@@ -727,6 +727,7 @@ namespace XtremeIdiots.Portal.RepositoryWebApi.Controllers.V1
             }
 
             await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await ReconcileLinkedPlayerTags(userProfileId, cancellationToken).ConfigureAwait(false);
             return new ApiResponse().ToApiResult(HttpStatusCode.Created);
         }
 
@@ -805,6 +806,7 @@ namespace XtremeIdiots.Portal.RepositoryWebApi.Controllers.V1
             }
 
             await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await ReconcileLinkedPlayerTags(userProfileId, cancellationToken).ConfigureAwait(false);
             return new ApiResponse().ToApiResult();
         }
 
@@ -855,8 +857,23 @@ namespace XtremeIdiots.Portal.RepositoryWebApi.Controllers.V1
 
             context.UserProfileClaims.Remove(userProfileClaim);
             await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await ReconcileLinkedPlayerTags(userProfileId, cancellationToken).ConfigureAwait(false);
 
             return new ApiResponse().ToApiResult();
+        }
+
+        private async Task ReconcileLinkedPlayerTags(Guid userProfileId, CancellationToken cancellationToken)
+        {
+            var playerIds = await context.ConnectedPlayerProfiles
+                .Where(profile => profile.UserProfileId == userProfileId && profile.IsActive)
+                .Select(profile => profile.PlayerId)
+                .Distinct()
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+            foreach (var playerId in playerIds)
+            {
+                await ConnectedPlayerTagProjection.ReconcileAsync(context, playerId, cancellationToken).ConfigureAwait(false);
+            }
         }
 
         /// <summary>
