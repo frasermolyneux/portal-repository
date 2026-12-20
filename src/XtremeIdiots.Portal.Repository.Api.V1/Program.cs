@@ -15,6 +15,7 @@ using XtremeIdiots.Portal.Repository.Api.V1.Services.Caching;
 using XtremeIdiots.Portal.Repository.Api.V1.TableStorage;
 using Asp.Versioning;
 using XtremeIdiots.Portal.Repository.Api.V1.OpenApi;
+using XtremeIdiots.Portal.Repository.Api.Shared.OpenApi;
 using MX.Caching;
 using MX.Observability.ApplicationInsights.AspNetCore;
 using Scalar.AspNetCore;

@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
-namespace XtremeIdiots.Portal.Repository.Api.V2.OpenApi;
+namespace XtremeIdiots.Portal.Repository.Api.Shared.OpenApi;
 
 /// <summary>
 /// Adds a Bearer JWT security scheme to the OpenAPI document.

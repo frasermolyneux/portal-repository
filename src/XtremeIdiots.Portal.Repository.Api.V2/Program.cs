@@ -11,6 +11,7 @@ using XtremeIdiots.Portal.Repository.Api.V2;
 using XtremeIdiots.Portal.Repository.Api.V2.Serialization;
 using Asp.Versioning;
 using XtremeIdiots.Portal.Repository.Api.V2.OpenApi;
+using XtremeIdiots.Portal.Repository.Api.Shared.OpenApi;
 using MX.Observability.ApplicationInsights.AspNetCore;
 using Scalar.AspNetCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
