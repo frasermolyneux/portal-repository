@@ -97,9 +97,15 @@ public class CurrentPlayerSessionsTests(CustomWebApplicationFactory factory) : I
             ["responses"]!["200"]!["content"]!["application/json"]!["schema"]!;
         var leaderboardReference = leaderboardSchema["$ref"]!.Value<string>()!;
         var leaderboardEnvelope = document["components"]!["schemas"]![leaderboardReference.Split('/').Last()]!;
-        var leaderboardDataReference = leaderboardEnvelope["properties"]!["data"]!["$ref"]!.Value<string>()!;
-        var leaderboardData = document["components"]!["schemas"]![leaderboardDataReference.Split('/').Last()]!;
-        Assert.NotNull(leaderboardData["properties"]!["entries"]);
+        var leaderboardDataSchema = leaderboardEnvelope["properties"]!["data"]!;
+        var leaderboardDataReference = leaderboardDataSchema["$ref"]?.Value<string>()
+            ?? leaderboardDataSchema["oneOf"]?.Children<JObject>()
+                .Select(option => option["$ref"]?.Value<string>())
+                .FirstOrDefault(reference => reference is not null);
+        var leaderboardData = leaderboardDataReference is null
+            ? leaderboardDataSchema
+            : document["components"]!["schemas"]![leaderboardDataReference.Split('/').Last()]!;
+        Assert.NotNull(leaderboardData["properties"]?["entries"]);
         var schema = document["paths"]!["/servers/{serverId}/playtime/current-sessions:batch"]!["post"]!
             ["responses"]!["200"]!["content"]!["application/json"]!["schema"]!;
         var reference = schema["$ref"]!.Value<string>()!;
