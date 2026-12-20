@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.OpenApi;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 
 namespace XtremeIdiots.Portal.Repository.Api.V1.OpenApi;
 
@@ -15,7 +15,7 @@ public class BearerSecuritySchemeTransformer(IAuthenticationSchemeProvider authe
 
         if (authenticationSchemes.Any(authScheme => authScheme.Name == "Bearer"))
         {
-            var requirements = new Dictionary<string, OpenApiSecurityScheme>
+            var requirements = new Dictionary<string, IOpenApiSecurityScheme>
             {
                 ["Bearer"] = new OpenApiSecurityScheme
                 {
@@ -26,22 +26,34 @@ public class BearerSecuritySchemeTransformer(IAuthenticationSchemeProvider authe
                 }
             };
 
-            document.Components ??= new OpenApiComponents();
-            document.Components.SecuritySchemes = requirements;
+            var components = document.Components ??= new OpenApiComponents();
+            components.SecuritySchemes = requirements;
 
-            foreach (var operation in document.Paths.Values.SelectMany(path => path.Operations))
+            if (document.Paths is not { } paths)
             {
-                operation.Value.Security.Add(new OpenApiSecurityRequirement
+                return;
+            }
+
+            foreach (var path in paths.Values)
+            {
+                if (path?.Operations is not { } operations)
                 {
-                    [new OpenApiSecurityScheme
+                    continue;
+                }
+
+                foreach (var operation in operations.Values)
+                {
+                    if (operation is null)
                     {
-                        Reference = new OpenApiReference
-                        {
-                            Id = "Bearer",
-                            Type = ReferenceType.SecurityScheme
-                        }
-                    }] = Array.Empty<string>()
-                });
+                        continue;
+                    }
+
+                    operation.Security ??= [];
+                    operation.Security.Add(new OpenApiSecurityRequirement
+                    {
+                        [new OpenApiSecuritySchemeReference("Bearer", document)] = []
+                    });
+                }
             }
         }
     }

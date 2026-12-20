@@ -133,7 +133,7 @@ public sealed class RuleExecutionReadConcurrencyTests
                     .UseSqlServer(connectionString).AddInterceptors(lockAttempt).Options);
                 deletion = DeleteHistoryAsync(deleteDb, player.PlayerId, pruneSiege);
                 await lockAttempt.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15));
-                Assert.NotSame(deletion, await Task.WhenAny(deletion, Task.Delay(300)));
+                await Assert.ThrowsAsync<TimeoutException>(() => deletion.WaitAsync(TimeSpan.FromMilliseconds(300)));
 
                 gate.Release.TrySetResult();
                 var result = await read;
@@ -205,7 +205,7 @@ public sealed class RuleExecutionReadConcurrencyTests
             try
             {
                 await lockAttempt.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15));
-                Assert.NotSame(update, await Task.WhenAny(update, Task.Delay(300)));
+                await Assert.ThrowsAsync<TimeoutException>(() => update.WaitAsync(TimeSpan.FromMilliseconds(300)));
             }
             finally
             {

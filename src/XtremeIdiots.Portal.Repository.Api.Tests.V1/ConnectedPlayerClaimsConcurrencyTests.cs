@@ -328,7 +328,7 @@ public class ConnectedPlayerClaimsConcurrencyTests
                 });
             try
             {
-                Assert.NotSame(ingestion, await Task.WhenAny(ingestion, Task.Delay(300)));
+                await Assert.ThrowsAsync<TimeoutException>(() => ingestion.WaitAsync(TimeSpan.FromMilliseconds(300)));
             }
             finally
             {

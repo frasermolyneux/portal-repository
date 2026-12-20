@@ -342,7 +342,7 @@ public sealed class PlayerIpObservationConcurrencyTests
             var patch = Patch();
             try
             {
-                Assert.NotSame(patch, await Task.WhenAny(patch, Task.Delay(500)));
+                await Assert.ThrowsAsync<TimeoutException>(() => patch.WaitAsync(TimeSpan.FromMilliseconds(500)));
                 var newer = await holder.Players.SingleAsync();
                 newer.IpAddress = "192.0.2.2";
                 newer.IpAddressObservedAtUtc = DateTime.UtcNow.AddMinutes(1);

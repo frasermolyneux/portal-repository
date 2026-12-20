@@ -23,12 +23,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - id: shared-tests-1
-        uses: frasermolyneux/actions/dotnet-ci@a6271c58ed8e8f3b6fbdb738ac7566863fdc38c8 # dotnet-ci/v3.0.1
+        uses: frasermolyneux/actions/dotnet-ci@2e47693dc3cf8a5d79b9d2bd699d64ac328a12f5 # dotnet-ci/v3.0.0
         with:
           test-reporting: "true"
           dotnet-version: |
-            9.0.x
             10.0.x
+            11.0.x
           src-folder: "src"
           skip-nuget-artifact-upload: "true"
           test-results-artifact-name: "test-results-src"
@@ -37,20 +37,20 @@ jobs:
             test-results-XtremeIdiots.Portal.Repository.Api.V2
 
       - id: v1-publish
-        uses: frasermolyneux/actions/dotnet-web-publish@a6e30cdad5013f520dfbef81d10c3bdf737aa47e # dotnet-web-publish/v1.0.0
+        uses: frasermolyneux/actions/dotnet-web-publish@2e47693dc3cf8a5d79b9d2bd699d64ac328a12f5 # dotnet-web-publish/v1.0.1
         with:
           dotnet-project: "XtremeIdiots.Portal.Repository.Api.V1"
           src-folder: "src"
 
       - id: v2-publish
-        uses: frasermolyneux/actions/dotnet-web-publish@a6e30cdad5013f520dfbef81d10c3bdf737aa47e # dotnet-web-publish/v1.0.0
+        uses: frasermolyneux/actions/dotnet-web-publish@2e47693dc3cf8a5d79b9d2bd699d64ac328a12f5 # dotnet-web-publish/v1.0.1
         with:
           dotnet-project: "XtremeIdiots.Portal.Repository.Api.V2"
           src-folder: "src"
 
       - name: Run focused V1 API integration tests
         id: integration-v1
-        uses: frasermolyneux/actions/dotnet-test@a6271c58ed8e8f3b6fbdb738ac7566863fdc38c8 # dotnet-test/v3.0.1
+        uses: frasermolyneux/actions/dotnet-test@2e47693dc3cf8a5d79b9d2bd699d64ac328a12f5 # dotnet-test/v1.1.2
         with:
           suite: Integration-V1
           project: XtremeIdiots.Portal.Repository.Api.IntegrationTests.V1
@@ -60,7 +60,7 @@ jobs:
 
       - name: Run V2 API integration tests
         id: integration-v2
-        uses: frasermolyneux/actions/dotnet-test@a6271c58ed8e8f3b6fbdb738ac7566863fdc38c8 # dotnet-test/v3.0.1
+        uses: frasermolyneux/actions/dotnet-test@2e47693dc3cf8a5d79b9d2bd699d64ac328a12f5 # dotnet-test/v1.1.2
         with:
           suite: Integration-V2
           project: XtremeIdiots.Portal.Repository.Api.IntegrationTests.V2
