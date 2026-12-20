@@ -2,7 +2,7 @@
 
 This document describes how API versioning, path routing, OpenAPI spec generation, APIM integration, and deployment version verification work together in the Portal Repository service.
 
-## Backend (ASP.NET Core 9)
+## Backend (ASP.NET Core 11)
 
 The API uses `Asp.Versioning` with URL segment versioning across two separate hosts:
 
@@ -23,6 +23,11 @@ There is no bare `/health` endpoint; readiness includes dependency checks,
 while `/health/live` checks only that the host is running.
 
 ## OpenAPI Spec Generation
+
+Both hosts explicitly generate OpenAPI 3.0 documents for APIM import compatibility.
+[ASP.NET Core 11 defaults to OpenAPI 3.2](https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/openapi-version-default-3-2),
+which [APIM import restrictions do not support](https://learn.microsoft.com/en-us/azure/api-management/api-management-api-import-restrictions);
+the V1 and V2 integration tests verify the emitted document version.
 
 Three OpenAPI documents are served at runtime across the two hosts:
 

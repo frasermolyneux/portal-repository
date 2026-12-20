@@ -47,7 +47,7 @@ public class InfoAndHealthTests : IClassFixture<CustomWebApplicationFactory>, IA
         Assert.True(response.StatusCode == HttpStatusCode.OK, content);
 
         var document = JObject.Parse(content);
-        Assert.NotNull(document["openapi"]);
+        Assert.StartsWith("3.0.", document["openapi"]!.Value<string>()!);
         Assert.NotEmpty((JObject)document["paths"]!);
         if (document["components"]?["schemas"] is JObject schemas)
         {
