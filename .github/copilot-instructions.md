@@ -8,6 +8,7 @@
 - The SQL project is authoritative for schema. DataLib entities and `PortalDbContext.cs` are generated from its DACPAC; follow the scoped regeneration instruction for schema or generated-model work.
 - Settings are persisted as namespace plus JSON, with known namespaces validated through `XtremeIdiots.Portal.Settings.Contracts.V1`; preserve the documented compatibility shim.
 - Terraform uses an azurerm backend, dev/prd backend and tfvars pairs, AzureRM/AzureAD providers, and remote state from platform and portal foundation stacks. Preserve those interfaces and the API/App Service/SQL/APIM ownership split.
+- Follow the [PR event matrix](../README.md#route-to-live). Reserve `build-and-test` for PR Verify source validation. Keep PR Controls separate: `deploy-dev` uses same-run artifacts and `run-prd-plan` verifies the tested merge before planning. Do not cancel stateful jobs on label changes.
 
 ## Terraform toolchain
 
