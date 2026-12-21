@@ -408,7 +408,7 @@ public class AdminActionsTests : IClassFixture<CustomWebApplicationFactory>
 
 ## Running Tests
 
-PR Verify and the Dev/Prd deployment workflows run solution CI once, then
+PR Verify builds and the Dev/Prd deployment workflows run solution CI once, then
 publish both API hosts from that Release build without rebuilding or restoring.
 The .NET 10/.NET 11 unit results have one authoritative report; the existing
 `test-results-XtremeIdiots.Portal.Repository.Api.V1` and
@@ -416,6 +416,12 @@ The .NET 10/.NET 11 unit results have one authoritative report; the existing
 that same run (PR Verify also retains `test-results-src`).
 PR Verify keeps its separate focused V1 and full V2 integration invocations and
 reports; those are not replaced by the unit run.
+
+Only non-draft source events publish the required `build-and-test` check and PR
+test summary. Adding `deploy-dev` runs the build and tests under `Dev artifact
+build` for same-run deployment artifacts. Adding `run-prd-plan` verifies the
+existing source result without running tests, publishing artifacts or updating
+the test summary. See the [PR event matrix](../README.md#route-to-live).
 
 ### Map-rotation consistency
 

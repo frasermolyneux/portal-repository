@@ -8,6 +8,7 @@
 [![Destroy Development](https://github.com/frasermolyneux/portal-repository/actions/workflows/destroy-development.yml/badge.svg)](https://github.com/frasermolyneux/portal-repository/actions/workflows/destroy-development.yml)
 [![Destroy Environment](https://github.com/frasermolyneux/portal-repository/actions/workflows/destroy-environment.yml/badge.svg)](https://github.com/frasermolyneux/portal-repository/actions/workflows/destroy-environment.yml)
 [![PR Verify](https://github.com/frasermolyneux/portal-repository/actions/workflows/pr-verify.yml/badge.svg)](https://github.com/frasermolyneux/portal-repository/actions/workflows/pr-verify.yml)
+[![PR Controls](https://github.com/frasermolyneux/portal-repository/actions/workflows/pr-controls.yml/badge.svg)](https://github.com/frasermolyneux/portal-repository/actions/workflows/pr-controls.yml)
 [![Release - Publish NuGet](https://github.com/frasermolyneux/portal-repository/actions/workflows/release-publish-nuget.yml/badge.svg)](https://github.com/frasermolyneux/portal-repository/actions/workflows/release-publish-nuget.yml)
 [![Release - Version and Tag](https://github.com/frasermolyneux/portal-repository/actions/workflows/release-version-and-tag.yml/badge.svg)](https://github.com/frasermolyneux/portal-repository/actions/workflows/release-version-and-tag.yml)
 [![Update Dashboard from Staging Dashboard](https://github.com/frasermolyneux/portal-repository/actions/workflows/update-dashboard-from-staging.yml/badge.svg)](https://github.com/frasermolyneux/portal-repository/actions/workflows/update-dashboard-from-staging.yml)
@@ -34,12 +35,21 @@ Versioned ASP.NET Core APIs power player, server, map, and telemetry flows for t
 | [`XtremeIdiots.Portal.Repository.Api.Client.Testing`](https://www.nuget.org/packages/XtremeIdiots.Portal.Repository.Api.Client.Testing) | [![NuGet](https://img.shields.io/nuget/v/XtremeIdiots.Portal.Repository.Api.Client.Testing.svg)](https://www.nuget.org/packages/XtremeIdiots.Portal.Repository.Api.Client.Testing/) | In-memory fakes and test helpers for consumer integration tests |
 
 ## Route to Live
-Deployment can be driven by pull request labels on top of the standard PR Verify pipeline (build/test run automatically for all non-draft PRs; a Terraform plan against Development runs on `opened`/`synchronize`/`reopened`/`ready_for_review` when `deploy-dev` is not applied).
 
+PR Verify handles source events on non-draft pull requests. PR Controls handles label additions separately, so a label cannot replace the required check or cancel source validation. Labels already on the PR still select the plans and deployments for each new source run.
 
+| Event | Validation | Development | Production |
+| --- | --- | --- | --- |
+| `opened`, `synchronize`, `reopened`, `ready_for_review` | Required `build-and-test` and test summary | Plan by default; deploy instead with `deploy-dev` | Plan with `run-prd-plan` after build success |
+| Add `deploy-dev` | Build and test for same-run deployment artifacts, not a new required check | Deploy | None |
+| Add `run-prd-plan` | Verify the latest non-draft source validation for the same head and tested merge, without rebuilding or reporting tests | None | Plan only after verification |
+| Add any other label or remove any label | None | None | None |
 
-* **`deploy-dev`** — runs the Terraform plan+apply, SQL database deploy, and V1/V2 App Service deploys against the Development environment, then verifies the deployed build via the `/v1.0/info` and `/v2.0/info` endpoints. Dependabot PRs are intentionally excluded from the apply/deploy jobs.
-* **`run-prd-plan`** — runs a Terraform plan against the Production environment for review (no apply).
+Wait for `build-and-test` to succeed before adding `run-prd-plan`. PR Controls can wait up to 30 minutes for an in-progress validation. Missing, stale, unsuccessful or timed-out evidence blocks the plan. Neither label triggers the other label's work. PRs never apply to Production.
+
+After entering the Production queue slot, every PR plan checks that the PR is still open, non-draft and labelled `run-prd-plan` with the same head and tested merge. Removing the label starts no work but invalidates pending requests. To retry a label-requested plan, **re-run all PR Controls jobs**. A plan-only retry cannot reuse verification from an earlier attempt.
+
+Development deployment excludes Dependabot PRs and runs Terraform plan and apply, SQL deployment and V1/V2 App Service deployment, verifying `/v1.0/info` and `/v2.0/info`. Development is ephemeral: Destroy Development is scheduled daily at 23:05 UTC. A creation plan after teardown is expected; a plan does not restore the environment.
 
 Merges to `main` that touch `src/**` trigger the Release - Version and Tag workflow (Nerdbank.GitVersioning), which in turn publishes the API client NuGet packages via Release - Publish NuGet. Production infrastructure and app deployment run from the Deploy Prd workflow.
 
