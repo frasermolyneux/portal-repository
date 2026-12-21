@@ -103,9 +103,10 @@ jobs:
         shell: pwsh
         run: |
           $versionInfo = nbgv get-version -f json | ConvertFrom-Json
-          $apiInfoBuildVersion = [string]$versionInfo.Version
+          $informationalVersion = [string]$versionInfo.AssemblyInformationalVersion
+          $apiInfoBuildVersion = $informationalVersion.Split('+')[0]
           if ([string]::IsNullOrWhiteSpace($apiInfoBuildVersion)) {
-            throw "Nerdbank.GitVersioning did not return its Version value."
+            throw "Nerdbank.GitVersioning did not return its AssemblyInformationalVersion value."
           }
           Write-Host "API info build version: $apiInfoBuildVersion"
           "api_info_build_version=$apiInfoBuildVersion" >> $env:GITHUB_OUTPUT
