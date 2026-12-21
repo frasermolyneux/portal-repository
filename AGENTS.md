@@ -52,4 +52,6 @@ Run Terraform init/validate/plan only when infrastructure changes require it, us
 
 Follow the [PR event matrix](README.md#route-to-live). Only non-draft PR Verify source validation supplies the required `build-and-test` evidence. Preserve the run name with PR number, event action and tested merge SHA. Wait for that validation before adding `run-prd-plan`; do not rebuild to request a plan. Keep PR Controls in a separate workflow, isolate source cancellation from stateful jobs and use same-run artifacts for `deploy-dev`. Development is ephemeral (daily teardown scheduled for 23:05 UTC).
 
+Retry a label-requested production plan by re-running all PR Controls jobs. Require same-attempt verification for that path and recheck the live PR request inside the Production slot for both source and control plans.
+
 CI-only main pushes are excluded by deployment push-path filters before workflow concurrency; they do not enqueue or displace cloud/backend deployments. Automatic deployment requires a change to the workload inputs already declared by the deployment filters; scheduled maintenance and explicit workflow dispatch retain their existing behavior. A deployment-workflow-only change requires explicit dispatch to exercise cloud operations.

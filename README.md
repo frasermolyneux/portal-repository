@@ -47,6 +47,8 @@ PR Verify handles source events on non-draft pull requests. PR Controls handles 
 
 Wait for `build-and-test` to succeed before adding `run-prd-plan`. PR Controls can wait up to 30 minutes for an in-progress validation. Missing, stale, unsuccessful or timed-out evidence blocks the plan. Neither label triggers the other label's work. PRs never apply to Production.
 
+After entering the Production queue slot, every PR plan checks that the PR is still open, non-draft and labelled `run-prd-plan` with the same head and tested merge. Removing the label starts no work but invalidates pending requests. To retry a label-requested plan, **re-run all PR Controls jobs**. A plan-only retry cannot reuse verification from an earlier attempt.
+
 Development deployment excludes Dependabot PRs and runs Terraform plan and apply, SQL deployment and V1/V2 App Service deployment, verifying `/v1.0/info` and `/v2.0/info`. Development is ephemeral: Destroy Development is scheduled daily at 23:05 UTC. A creation plan after teardown is expected; a plan does not restore the environment.
 
 Merges to `main` that touch `src/**` trigger the Release - Version and Tag workflow (Nerdbank.GitVersioning), which in turn publishes the API client NuGet packages via Release - Publish NuGet. Production infrastructure and app deployment run from the Deploy Prd workflow.
