@@ -151,7 +151,9 @@ consumers must also maintain connection ordering and recheck identity.
 The project uses **Nerdbank.GitVersioning** (`version.json` at repo root) for deterministic versioning:
 
 - Assembly `InformationalVersion` is stamped at build time with the full SemVer2 string (e.g. `1.0.3+abc123def`)
-- The `dotnet-web-ci` action exposes `build_version` (NuGet version, e.g. `1.0.3`) as a job output
+- `/info` returns `buildVersion` as the NBGV `Version` value before `+` build metadata (e.g. `6.0.7`); `version` preserves the full informational version
+- The `dotnet-ci` action exposes `build_version` as `NuGetPackageVersion`, which can include a branch prerelease suffix (e.g. `6.0.7-gb1c051656b`) and is not the `/info` `buildVersion`
+- Deployment workflows resolve `api_info_build_version` from NBGV `Version` and compare it exactly with `/info` `buildVersion`
 - The `/v1.0/info` and `/v2.0/info` endpoints return the running version for deployment verification
 
 ## APIM Configuration
@@ -185,8 +187,8 @@ Each API is then added to the product for subscription key access.
 
 Before importing OpenAPI specs, the workflow verifies the deployed apps are running the expected build:
 
-1. The `build-and-test` job outputs `build_version` (from Nerdbank.GitVersioning via the `dotnet-web-ci` action)
-2. The deploy job polls `GET /v1.0/info` on the V1 App Service and `GET /v2.0/info` on the V2 App Service, comparing `.buildVersion` from the response to the expected version
+1. The `build-and-test` job computes `api_info_build_version` from NBGV `Version`; it does not use `NuGetPackageVersion`, whose branch suffix differs from the API's `.buildVersion`
+2. The deploy job polls `GET /v1.0/info` on the V1 App Service and `GET /v2.0/info` on the V2 App Service, comparing `.buildVersion` from the response exactly to `api_info_build_version`
 3. Polling runs up to 30 attempts with 10-second intervals (5 minutes max)
 4. The APIM spec import only proceeds once both versions match
 

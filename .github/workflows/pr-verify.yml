@@ -48,6 +48,18 @@ jobs:
           dotnet-project: "XtremeIdiots.Portal.Repository.Api.V2"
           src-folder: "src"
 
+      - id: api-info-version
+        name: Resolve API info build version
+        shell: pwsh
+        run: |
+          $versionInfo = nbgv get-version -f json | ConvertFrom-Json
+          $apiInfoBuildVersion = [string]$versionInfo.Version
+          if ([string]::IsNullOrWhiteSpace($apiInfoBuildVersion)) {
+            throw "Nerdbank.GitVersioning did not return its Version value."
+          }
+          Write-Host "API info build version: $apiInfoBuildVersion"
+          "api_info_build_version=$apiInfoBuildVersion" >> $env:GITHUB_OUTPUT
+
       - name: Run focused V1 API integration tests
         id: integration-v1
         uses: frasermolyneux/actions/dotnet-test@2e47693dc3cf8a5d79b9d2bd699d64ac328a12f5 # dotnet-test/v1.1.2
@@ -73,6 +85,7 @@ jobs:
       integration_v1_test_report: ${{ steps.integration-v1.outputs.report }}
       integration_v2_test_report: ${{ steps.integration-v2.outputs.report }}
       build_version: ${{ steps.shared-tests-1.outputs.build_version }}
+      api_info_build_version: ${{ steps.api-info-version.outputs.api_info_build_version }}
 
   terraform-plan-dev:
     permissions:
@@ -188,7 +201,7 @@ jobs:
           web-app-name: ${{ needs.terraform-plan-and-apply-dev.outputs.web_app_name_v1 }}
           resource-group-name: ${{ needs.terraform-plan-and-apply-dev.outputs.web_app_resource_group_v1 }}
           info-url: "https://${{ needs.terraform-plan-and-apply-dev.outputs.web_app_name_v1 }}.azurewebsites.net/v1.0/info"
-          expected-version: ${{ needs.build-and-test.outputs.build_version }}
+          expected-version: ${{ needs.build-and-test.outputs.api_info_build_version }}
           AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
           AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
           AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
@@ -196,7 +209,7 @@ jobs:
       - uses: frasermolyneux/actions/wait-for-version@977ddbedf7f5c6e2fae98ff1d6ec6a9c7669d778 # wait-for-version/v6.0.0
         with:
           info-url: "https://${{ needs.terraform-plan-and-apply-dev.outputs.web_app_name_v1 }}.azurewebsites.net/v1.0/info"
-          expected-version: ${{ needs.build-and-test.outputs.build_version }}
+          expected-version: ${{ needs.build-and-test.outputs.api_info_build_version }}
 
   app-service-deploy-v2-dev:
     permissions:
@@ -216,7 +229,7 @@ jobs:
           web-app-name: ${{ needs.terraform-plan-and-apply-dev.outputs.web_app_name_v2 }}
           resource-group-name: ${{ needs.terraform-plan-and-apply-dev.outputs.web_app_resource_group_v2 }}
           info-url: "https://${{ needs.terraform-plan-and-apply-dev.outputs.web_app_name_v2 }}.azurewebsites.net/v2.0/info"
-          expected-version: ${{ needs.build-and-test.outputs.build_version }}
+          expected-version: ${{ needs.build-and-test.outputs.api_info_build_version }}
           AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
           AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
           AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
@@ -224,7 +237,7 @@ jobs:
       - uses: frasermolyneux/actions/wait-for-version@977ddbedf7f5c6e2fae98ff1d6ec6a9c7669d778 # wait-for-version/v6.0.0
         with:
           info-url: "https://${{ needs.terraform-plan-and-apply-dev.outputs.web_app_name_v2 }}.azurewebsites.net/v2.0/info"
-          expected-version: ${{ needs.build-and-test.outputs.build_version }}
+          expected-version: ${{ needs.build-and-test.outputs.api_info_build_version }}
 
   terraform-plan-prd:
     permissions:
