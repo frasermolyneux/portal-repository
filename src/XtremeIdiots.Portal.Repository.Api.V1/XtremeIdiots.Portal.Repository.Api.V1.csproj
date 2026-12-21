@@ -30,11 +30,11 @@
     <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.1" />
     <PackageReference Include="Microsoft.Data.SqlClient.Extensions.Azure" Version="7.1.1" />
     <PackageReference Include="Microsoft.Identity.Web" Version="4.18.0" />
-    <PackageReference Include="MX.Api.Abstractions" Version="3.0.1" />
-    <PackageReference Include="MX.Api.Web.Extensions" Version="3.0.1" />
-    <PackageReference Include="MX.Caching" Version="0.1.10" />
-    <PackageReference Include="MX.Caching.Abstractions" Version="0.1.10" />
-    <PackageReference Include="MX.Caching.TableStorage" Version="0.1.10" />
+    <PackageReference Include="MX.Api.Abstractions" Version="3.0.2" />
+    <PackageReference Include="MX.Api.Web.Extensions" Version="3.0.2" />
+    <PackageReference Include="MX.Caching" Version="0.2.2" />
+    <PackageReference Include="MX.Caching.Abstractions" Version="0.2.2" />
+    <PackageReference Include="MX.Caching.TableStorage" Version="0.2.2" />
     <PackageReference Include="MX.Observability.ApplicationInsights.AspNetCore" Version="2.0.1" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="Scalar.AspNetCore" Version="2.19.0" />
