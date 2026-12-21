@@ -2,7 +2,7 @@
 
 This document describes how API versioning, path routing, OpenAPI spec generation, APIM integration, and deployment version verification work together in the Portal Repository service.
 
-## Backend (ASP.NET Core 9)
+## Backend (ASP.NET Core 11)
 
 The API uses `Asp.Versioning` with URL segment versioning across two separate hosts:
 
@@ -23,6 +23,11 @@ There is no bare `/health` endpoint; readiness includes dependency checks,
 while `/health/live` checks only that the host is running.
 
 ## OpenAPI Spec Generation
+
+Both hosts explicitly generate OpenAPI 3.0 documents for APIM import compatibility.
+[ASP.NET Core 11 defaults to OpenAPI 3.2](https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/openapi-version-default-3-2),
+which [APIM import restrictions do not support](https://learn.microsoft.com/en-us/azure/api-management/api-management-api-import-restrictions);
+the V1 and V2 integration tests verify the emitted document version.
 
 Three OpenAPI documents are served at runtime across the two hosts:
 
@@ -146,7 +151,9 @@ consumers must also maintain connection ordering and recheck identity.
 The project uses **Nerdbank.GitVersioning** (`version.json` at repo root) for deterministic versioning:
 
 - Assembly `InformationalVersion` is stamped at build time with the full SemVer2 string (e.g. `1.0.3+abc123def`)
-- The `dotnet-web-ci` action exposes `build_version` (NuGet version, e.g. `1.0.3`) as a job output
+- `/info` returns `buildVersion` as the NBGV `AssemblyInformationalVersion` before `+` build metadata (e.g. `6.0.9`); `version` preserves the full informational version. NBGV `Version`/`AssemblyFileVersion` may include the CI build number (e.g. `6.0.9.58753`) and must not be used for this comparison.
+- The `dotnet-ci` action exposes `build_version` as `NuGetPackageVersion`, which can include a branch prerelease suffix (e.g. `6.0.7-gb1c051656b`) and is not the `/info` `buildVersion`
+- Deployment workflows resolve `api_info_build_version` from NBGV `AssemblyInformationalVersion` and compare it exactly with `/info` `buildVersion`
 - The `/v1.0/info` and `/v2.0/info` endpoints return the running version for deployment verification
 
 ## APIM Configuration
@@ -180,8 +187,8 @@ Each API is then added to the product for subscription key access.
 
 Before importing OpenAPI specs, the workflow verifies the deployed apps are running the expected build:
 
-1. The `build-and-test` job outputs `build_version` (from Nerdbank.GitVersioning via the `dotnet-web-ci` action)
-2. The deploy job polls `GET /v1.0/info` on the V1 App Service and `GET /v2.0/info` on the V2 App Service, comparing `.buildVersion` from the response to the expected version
+1. The `build-and-test` job computes `api_info_build_version` from NBGV `AssemblyInformationalVersion` before `+`; it does not use the CI-numbered `Version` or `NuGetPackageVersion`, whose branch suffix differs from the API's `.buildVersion`
+2. The deploy job polls `GET /v1.0/info` on the V1 App Service and `GET /v2.0/info` on the V2 App Service, comparing `.buildVersion` from the response exactly to `api_info_build_version`
 3. Polling runs up to 30 attempts with 10-second intervals (5 minutes max)
 4. The APIM spec import only proceeds once both versions match
 

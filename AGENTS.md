@@ -5,15 +5,15 @@ Portal Repository owns the versioned repository APIs, SQL database project, gene
 ## Stack and layout
 
 - `src/XtremeIdiots.Portal.Repository.slnx` — .NET solution.
-- `src/XtremeIdiots.Portal.Repository.Api.V1` and `.Api.V2` — separate ASP.NET Core API hosts targeting .NET 9.
+- `src/XtremeIdiots.Portal.Repository.Api.V1` and `.Api.V2` — separate ASP.NET Core API hosts targeting .NET 11.
 - `src/XtremeIdiots.Portal.Repository.Abstractions.V1` and `.V2` — published API contracts.
 - `src/XtremeIdiots.Portal.Repository.Api.Client.V1`, `.V2`, and `.Api.Client.Testing` — published consumer packages.
 - `src/XtremeIdiots.Portal.Repository.Database` — SQL database project and deployment scripts.
-- `src/XtremeIdiots.Portal.Repository.DataLib` — EF Core 9 model generated from the database DACPAC.
+- `src/XtremeIdiots.Portal.Repository.DataLib` — EF Core 10 model generated from the database DACPAC.
 - `src/*Tests*` — unit, client, package, current V1/V2 integration, and explicitly legacy integration suites.
 - `terraform` — App Services, SQL database, APIM product/versioning/policy, storage, monitoring, and remote-state consumption.
 
-API hosts target `net9.0`; libraries, clients, and most tests target `net9.0;net10.0`. The exact SDK is pinned in `global.json`.
+API hosts and their integration/controller tests target `net11.0`; reusable libraries, clients, contracts, and their tests target `net10.0;net11.0`. The exact .NET 11 SDK is pinned in `global.json`.
 
 ## Useful commands
 

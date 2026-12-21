@@ -18,7 +18,7 @@ From the repository root:
 dotnet build src\XtremeIdiots.Portal.Repository.Database\XtremeIdiots.Portal.Repository.Database.sqlproj
 
 # Install only when efcpt is not already available.
-dotnet tool install --global ErikEJ.EFCorePowerTools.Cli --version 9.*
+dotnet tool install --global ErikEJ.EFCorePowerTools.Cli --version 10.*
 
 Push-Location src\XtremeIdiots.Portal.Repository.DataLib
 efcpt ..\XtremeIdiots.Portal.Repository.Database\bin\Debug\XtremeIdiots.Portal.Repository.Database.dacpac mssql -i .\efcpt-config.json

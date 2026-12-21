@@ -57,7 +57,7 @@ public class MapCatalogueConcurrencyTests
                 });
             try
             {
-                Assert.NotSame(ingestion, await Task.WhenAny(ingestion, Task.Delay(300)));
+                await Assert.ThrowsAsync<TimeoutException>(() => ingestion.WaitAsync(TimeSpan.FromMilliseconds(300)));
             }
             finally
             {
@@ -149,7 +149,7 @@ public class MapCatalogueConcurrencyTests
             try
             {
                 await observer.Entered.Task.WaitAsync(TimeSpan.FromSeconds(30));
-                Assert.NotSame(secondOperation, await Task.WhenAny(secondOperation, Task.Delay(300)));
+                await Assert.ThrowsAsync<TimeoutException>(() => secondOperation.WaitAsync(TimeSpan.FromMilliseconds(300)));
             }
             finally
             {
@@ -216,7 +216,7 @@ public class MapCatalogueConcurrencyTests
             try
             {
                 await observer.Entered.Task.WaitAsync(TimeSpan.FromSeconds(30));
-                Assert.NotSame(secondOperation, await Task.WhenAny(secondOperation, Task.Delay(300)));
+                await Assert.ThrowsAsync<TimeoutException>(() => secondOperation.WaitAsync(TimeSpan.FromMilliseconds(300)));
                 await using var unrelated = new PortalDbContext(new DbContextOptionsBuilder<PortalDbContext>().UseSqlServer(connectionString).Options);
                 Assert.Equal(HttpStatusCode.OK, (await CreateApi(unrelated).UpsertMapVotes([
                     new(canonical.MapId, otherPlayer.PlayerId, server.GameServerId, true),

@@ -15,6 +15,7 @@ using XtremeIdiots.Portal.Repository.Api.V1.Services.Caching;
 using XtremeIdiots.Portal.Repository.Api.V1.TableStorage;
 using Asp.Versioning;
 using XtremeIdiots.Portal.Repository.Api.V1.OpenApi;
+using XtremeIdiots.Portal.Repository.Api.Shared.OpenApi;
 using MX.Caching;
 using MX.Observability.ApplicationInsights.AspNetCore;
 using Scalar.AspNetCore;
@@ -120,6 +121,7 @@ builder.Services.AddApiVersioning(options =>
 // Configure OpenAPI
 builder.Services.AddOpenApi("v1.0", options =>
 {
+    options.OpenApiVersion = Microsoft.OpenApi.OpenApiSpecVersion.OpenApi3_0;
     var defaultSchemaReferenceId = options.CreateSchemaReferenceId;
     options.CreateSchemaReferenceId = typeInfo =>
         defaultSchemaReferenceId(typeInfo)?.Replace("[]", "Array", StringComparison.Ordinal);
@@ -234,5 +236,3 @@ app.MapControllers();
 app.MapGet("/", () => Results.Ok()).ExcludeFromDescription();
 
 app.Run();
-
-public partial class Program { }

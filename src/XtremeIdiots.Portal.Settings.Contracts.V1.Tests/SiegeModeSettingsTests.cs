@@ -77,8 +77,8 @@ public sealed class SiegeModeSettingsTests
                         ConditionId = "player.first-seen-guid",
                         Parameters = new Dictionary<string, JsonElement>
                         {
-                            ["operator"] = JsonDocument.Parse("\"IsNew\"").RootElement.Clone(),
-                            ["referenceScope"] = JsonDocument.Parse("\"Other\"").RootElement.Clone()
+                            ["operator"] = JsonElement.Parse("\"IsNew\""),
+                            ["referenceScope"] = JsonElement.Parse("\"Other\"")
                         }
                     },
                     Actions = [new() { Id = "observe", TypeId = "moderation.observation" }]
@@ -101,8 +101,8 @@ public sealed class SiegeModeSettingsTests
             ConditionId = "player.first-seen-guid",
             Parameters = new Dictionary<string, JsonElement>
             {
-                ["operator"] = JsonDocument.Parse("\"IsNew\"").RootElement.Clone(),
-                ["referenceScope"] = JsonDocument.Parse("\"SiegeBaseline\"").RootElement.Clone()
+                ["operator"] = JsonElement.Parse("\"IsNew\""),
+                ["referenceScope"] = JsonElement.Parse("\"SiegeBaseline\"")
             }
         },
         Actions =
@@ -113,7 +113,7 @@ public sealed class SiegeModeSettingsTests
                 TypeId = "moderation.observation",
                 Parameters = new Dictionary<string, JsonElement>
                 {
-                    ["reason"] = JsonDocument.Parse("\"matched\"").RootElement.Clone()
+                    ["reason"] = JsonElement.Parse("\"matched\"")
                 }
             }
         ]

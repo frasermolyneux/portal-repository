@@ -24,7 +24,7 @@ jobs:
       actions: read
       security-events: write
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
-    uses: frasermolyneux/actions/.github/workflows/codequality.yml@a6271c58ed8e8f3b6fbdb738ac7566863fdc38c8 # codequality/v1.0.0
+    uses: frasermolyneux/actions/.github/workflows/codequality.yml@2e47693dc3cf8a5d79b9d2bd699d64ac328a12f5 # codequality/v2.0.0
     with:
       test-reporting: true
       sonar-project-key: frasermolyneux_portal-repository
@@ -33,8 +33,8 @@ jobs:
       build-target: dotnet-ci
       skip-format-check: true
       dotnet-version: |
-        9.0.x
         10.0.x
+        11.0.x
       src-folder: src
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

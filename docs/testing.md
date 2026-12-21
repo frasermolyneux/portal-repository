@@ -410,7 +410,7 @@ public class AdminActionsTests : IClassFixture<CustomWebApplicationFactory>
 
 PR Verify and the Dev/Prd deployment workflows run solution CI once, then
 publish both API hosts from that Release build without rebuilding or restoring.
-The .NET 9/.NET 10 unit results have one authoritative report; the existing
+The .NET 10/.NET 11 unit results have one authoritative report; the existing
 `test-results-XtremeIdiots.Portal.Repository.Api.V1` and
 `test-results-XtremeIdiots.Portal.Repository.Api.V2` artifacts contain copies of
 that same run (PR Verify also retains `test-results-src`).

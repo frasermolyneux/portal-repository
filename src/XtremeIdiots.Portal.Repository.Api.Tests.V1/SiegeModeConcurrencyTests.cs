@@ -394,8 +394,8 @@ public sealed class SiegeModeConcurrencyTests
             var deletion = Delete();
             try
             {
-                Assert.NotSame(removal, await Task.WhenAny(removal, Task.Delay(500)));
-                Assert.NotSame(deletion, await Task.WhenAny(deletion, Task.Delay(500)));
+                await Assert.ThrowsAsync<TimeoutException>(() => removal.WaitAsync(TimeSpan.FromMilliseconds(500)));
+                await Assert.ThrowsAsync<TimeoutException>(() => deletion.WaitAsync(TimeSpan.FromMilliseconds(500)));
             }
             finally
             {

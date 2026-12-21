@@ -1,6 +1,6 @@
 # Portal Repository
 
-- The solution contains separate .NET 9 V1 and V2 API hosts plus multi-targeted .NET 9/.NET 10 contracts, clients, tests, and EF Core data access.
+- The solution contains separate .NET 11 V1 and V2 API hosts plus multi-targeted .NET 10/.NET 11 contracts, clients, tests, and EF Core data access.
 - Public compatibility surfaces include `Abstractions.V1`, `Abstractions.V2`, `Api.Client.V1`, `Api.Client.V2`, `Api.Client.Testing`, and `Settings.Contracts.V1`. Keep each API version's host, contracts, client, and tests aligned.
 - Controllers use URL-segment versions (`v1.0` and `v2.0`) without an `/api` prefix and return the established `ApiResponse`/collection envelopes.
 - Runtime OpenAPI documents have version-free paths for APIM import. Deployment workflows, not Terraform, import API definitions and backends after version verification.
