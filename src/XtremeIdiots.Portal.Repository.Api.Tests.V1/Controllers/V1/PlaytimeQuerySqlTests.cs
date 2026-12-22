@@ -89,7 +89,7 @@ public partial class PlaytimeQuerySqlTests(ITestOutputHelper output)
                 Assert.Equal(PlaytimeObservationOutcome.Accepted, accepted.Result!.Data!.Items.Single().Outcome);
                 var sql = Assert.IsType<string>(capture.Sql);
                 Assert.DoesNotContain("ResolvedRosterJson", sql, StringComparison.Ordinal);
-                var after = await Measure(connection, sql, capture.ServerId);
+                var after = await Measure(connection, sql, capture.ServerId, capture.ServerIdParameterName);
                 output.WriteLine($"server={i}; latest-roster logical reads before={baseline[i].Reads}, after={after.Reads}");
                 output.WriteLine(after.Plan);
                 // The submitted roster predates all seeded roster evidence; the no-roster server now has one.
@@ -169,7 +169,11 @@ public partial class PlaytimeQuerySqlTests(ITestOutputHelper output)
         return bytes;
     }
 
-    private static async Task<Evidence> Measure(SqlConnection connection, string sql, Guid? serverId = null)
+    private static async Task<Evidence> Measure(
+        SqlConnection connection,
+        string sql,
+        Guid? serverId = null,
+        string? serverIdParameterName = null)
     {
         var messages = new List<string>();
         void OnMessage(object sender, SqlInfoMessageEventArgs args) => messages.Add(args.Message);
@@ -180,7 +184,8 @@ public partial class PlaytimeQuerySqlTests(ITestOutputHelper output)
             command.CommandText = $"SET STATISTICS IO ON; SET STATISTICS XML ON; {sql}; SET STATISTICS XML OFF; SET STATISTICS IO OFF;";
             if (serverId.HasValue)
             {
-                command.Parameters.Add("@__observation_ServerId_0", SqlDbType.UniqueIdentifier).Value = serverId.Value;
+                Assert.NotNull(serverIdParameterName);
+                command.Parameters.Add(serverIdParameterName, SqlDbType.UniqueIdentifier).Value = serverId.Value;
             }
             await using var reader = await command.ExecuteReaderAsync();
             string? ordering = null;
@@ -220,6 +225,7 @@ public partial class PlaytimeQuerySqlTests(ITestOutputHelper output)
     {
         public string? Sql { get; private set; }
         public Guid ServerId { get; private set; }
+        public string? ServerIdParameterName { get; private set; }
 
         public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
             DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
@@ -228,7 +234,10 @@ public partial class PlaytimeQuerySqlTests(ITestOutputHelper output)
             if (command.CommandText.Contains("ORDER BY [p].[EventUtc] DESC, [p].[ProducerSequence] DESC", StringComparison.Ordinal))
             {
                 Sql = command.CommandText;
-                ServerId = Assert.IsType<Guid>(command.Parameters["@__observation_ServerId_0"].Value);
+                var parameter = Assert.Single(command.Parameters.Cast<DbParameter>(),
+                    parameter => parameter.DbType == DbType.Guid);
+                ServerIdParameterName = parameter.ParameterName;
+                ServerId = Assert.IsType<Guid>(parameter.Value);
             }
             return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
         }

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net9.0;net10.0</TargetFrameworks>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <RootNamespace>XtremeIdiots.Portal.Repository.Abstractions.V1</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -25,8 +25,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="MX.Api.Abstractions" Version="2.3.89" />
-    <PackageReference Include="MX.GeoLocation.Abstractions.V1" Version="1.2.144" />
+    <PackageReference Include="MX.Api.Abstractions" Version="3.0.2" />
+    <PackageReference Include="MX.GeoLocation.Abstractions.V1" Version="2.0.4" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 

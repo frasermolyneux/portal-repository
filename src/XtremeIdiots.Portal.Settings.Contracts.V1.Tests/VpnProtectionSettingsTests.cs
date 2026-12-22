@@ -140,8 +140,8 @@ public sealed class VpnProtectionSettingsTests
                         ConditionId = "player.first-seen-guid",
                         Parameters = new Dictionary<string, JsonElement>
                         {
-                            ["operator"] = JsonDocument.Parse("\"Unknown\"").RootElement.Clone(),
-                            ["referenceScope"] = JsonDocument.Parse("\"ObservedHistory\"").RootElement.Clone()
+                            ["operator"] = JsonElement.Parse("\"Unknown\""),
+                            ["referenceScope"] = JsonElement.Parse("\"ObservedHistory\"")
                         }
                     },
                     Actions = [new() { Id = "action", TypeId = "unsupported" }]
@@ -257,8 +257,8 @@ public sealed class VpnProtectionSettingsTests
                         ConditionId = "player.first-seen-guid",
                         Parameters = new Dictionary<string, JsonElement>
                         {
-                            ["operator"] = JsonDocument.Parse("\"IsNew\"").RootElement.Clone(),
-                            ["referenceScope"] = JsonDocument.Parse("\"ObservedHistory\"").RootElement.Clone()
+                            ["operator"] = JsonElement.Parse("\"IsNew\""),
+                            ["referenceScope"] = JsonElement.Parse("\"ObservedHistory\"")
                         }
                     },
                     Actions =
@@ -269,7 +269,7 @@ public sealed class VpnProtectionSettingsTests
                             TypeId = "message.public",
                             Parameters = new Dictionary<string, JsonElement>
                             {
-                                ["message"] = JsonDocument.Parse(JsonSerializer.Serialize(message)).RootElement.Clone()
+                                ["message"] = JsonElement.Parse(JsonSerializer.Serialize(message))
                             }
                         }
                     ]
@@ -320,8 +320,8 @@ public sealed class VpnProtectionSettingsTests
             ConditionId = "player.first-seen-guid",
             Parameters = new Dictionary<string, JsonElement>
             {
-                ["operator"] = JsonDocument.Parse("\"IsNew\"").RootElement.Clone(),
-                ["referenceScope"] = JsonDocument.Parse("\"ObservedHistory\"").RootElement.Clone()
+                ["operator"] = JsonElement.Parse("\"IsNew\""),
+                ["referenceScope"] = JsonElement.Parse("\"ObservedHistory\"")
             }
         },
         Actions =
@@ -332,8 +332,8 @@ public sealed class VpnProtectionSettingsTests
                 TypeId = "moderation.observation",
                 Parameters = new Dictionary<string, JsonElement>
                 {
-                    ["reason"] = JsonDocument.Parse("\"matched\"").RootElement.Clone(),
-                    ["postToForums"] = JsonDocument.Parse("true").RootElement.Clone()
+                    ["reason"] = JsonElement.Parse("\"matched\""),
+                    ["postToForums"] = JsonElement.Parse("true")
                 }
             }
         ]

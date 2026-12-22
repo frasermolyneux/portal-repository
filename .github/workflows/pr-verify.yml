@@ -1,34 +1,44 @@
 name: PR Verify
-
-# Label-based workflow control:
-# - Always run Terraform plan against Development (skips drafts)
-# - 'deploy-dev': Runs Terraform plan+apply and deploys database + apps to Development (skips drafts/dependabot)
-# - 'run-prd-plan': Runs Terraform plan against Production (skips drafts/dependabot)
+run-name: "PR Verify #${{ github.event.pull_request.number }} ${{ github.event.action }} ${{ github.sha }}"
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_call:
+    inputs:
+      verified-attempt:
+        type: string
+        description: PR Controls attempt that verified the production plan request.
 
 permissions: {}
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build-and-test:
+    # Only source validation owns the required check, even when GitHub reports skipped jobs.
+    name: ${{ github.event.pull_request.draft && 'Draft build' || github.event.action == 'labeled' && 'Dev artifact build' || 'build-and-test' }}
     permissions:
       contents: read
-    if: github.event.pull_request.draft == false
+    if: |
+      github.event_name == 'pull_request' && github.event.pull_request.draft == false &&
+      ((github.workflow_ref == format('{0}/.github/workflows/pr-verify.yml@{1}', github.repository, github.ref) &&
+        contains(fromJSON('["opened","synchronize","reopened","ready_for_review"]'), github.event.action)) ||
+       (github.workflow_ref == format('{0}/.github/workflows/pr-controls.yml@{1}', github.repository, github.ref) &&
+        github.event.action == 'labeled' && github.event.label.name == 'deploy-dev' &&
+        github.event.pull_request.user.login != 'dependabot[bot]' &&
+        contains(github.event.pull_request.labels.*.name, 'deploy-dev')))
+    # Supersede only source CI, never a deployment or a stateful job.
+    concurrency:
+      group: pr-verify-build-${{ github.event.action == 'labeled' && format('control-{0}', github.run_id) || github.event.pull_request.number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     steps:
       - id: shared-tests-1
-        uses: frasermolyneux/actions/dotnet-ci@a6271c58ed8e8f3b6fbdb738ac7566863fdc38c8 # dotnet-ci/v3.0.1
+        uses: frasermolyneux/actions/dotnet-ci@2e47693dc3cf8a5d79b9d2bd699d64ac328a12f5 # dotnet-ci/v3.0.0
         with:
           test-reporting: "true"
           dotnet-version: |
-            9.0.x
             10.0.x
+            11.0.x
           src-folder: "src"
           skip-nuget-artifact-upload: "true"
           test-results-artifact-name: "test-results-src"
@@ -37,20 +47,33 @@ jobs:
             test-results-XtremeIdiots.Portal.Repository.Api.V2
 
       - id: v1-publish
-        uses: frasermolyneux/actions/dotnet-web-publish@a6e30cdad5013f520dfbef81d10c3bdf737aa47e # dotnet-web-publish/v1.0.0
+        uses: frasermolyneux/actions/dotnet-web-publish@2e47693dc3cf8a5d79b9d2bd699d64ac328a12f5 # dotnet-web-publish/v1.0.1
         with:
           dotnet-project: "XtremeIdiots.Portal.Repository.Api.V1"
           src-folder: "src"
 
       - id: v2-publish
-        uses: frasermolyneux/actions/dotnet-web-publish@a6e30cdad5013f520dfbef81d10c3bdf737aa47e # dotnet-web-publish/v1.0.0
+        uses: frasermolyneux/actions/dotnet-web-publish@2e47693dc3cf8a5d79b9d2bd699d64ac328a12f5 # dotnet-web-publish/v1.0.1
         with:
           dotnet-project: "XtremeIdiots.Portal.Repository.Api.V2"
           src-folder: "src"
 
+      - id: api-info-version
+        name: Resolve API info build version
+        shell: pwsh
+        run: |
+          $versionInfo = nbgv get-version -f json | ConvertFrom-Json
+          $informationalVersion = [string]$versionInfo.AssemblyInformationalVersion
+          $apiInfoBuildVersion = $informationalVersion.Split('+')[0]
+          if ([string]::IsNullOrWhiteSpace($apiInfoBuildVersion)) {
+            throw "Nerdbank.GitVersioning did not return its AssemblyInformationalVersion value."
+          }
+          Write-Host "API info build version: $apiInfoBuildVersion"
+          "api_info_build_version=$apiInfoBuildVersion" >> $env:GITHUB_OUTPUT
+
       - name: Run focused V1 API integration tests
         id: integration-v1
-        uses: frasermolyneux/actions/dotnet-test@a6271c58ed8e8f3b6fbdb738ac7566863fdc38c8 # dotnet-test/v3.0.1
+        uses: frasermolyneux/actions/dotnet-test@2e47693dc3cf8a5d79b9d2bd699d64ac328a12f5 # dotnet-test/v1.1.2
         with:
           suite: Integration-V1
           project: XtremeIdiots.Portal.Repository.Api.IntegrationTests.V1
@@ -60,7 +83,7 @@ jobs:
 
       - name: Run V2 API integration tests
         id: integration-v2
-        uses: frasermolyneux/actions/dotnet-test@a6271c58ed8e8f3b6fbdb738ac7566863fdc38c8 # dotnet-test/v3.0.1
+        uses: frasermolyneux/actions/dotnet-test@2e47693dc3cf8a5d79b9d2bd699d64ac328a12f5 # dotnet-test/v1.1.2
         with:
           suite: Integration-V2
           project: XtremeIdiots.Portal.Repository.Api.IntegrationTests.V2
@@ -73,6 +96,7 @@ jobs:
       integration_v1_test_report: ${{ steps.integration-v1.outputs.report }}
       integration_v2_test_report: ${{ steps.integration-v2.outputs.report }}
       build_version: ${{ steps.shared-tests-1.outputs.build_version }}
+      api_info_build_version: ${{ steps.api-info-version.outputs.api_info_build_version }}
 
   terraform-plan-dev:
     permissions:
@@ -85,6 +109,7 @@ jobs:
     runs-on: ubuntu-latest
     concurrency:
       group: ${{ github.repository }}-dev
+      queue: max
     env:
       AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
       AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
@@ -105,12 +130,18 @@ jobs:
       contents: read
       id-token: write
       pull-requests: write
-    if: github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]' && contains(github.event.pull_request.labels.*.name, 'deploy-dev') && (contains(fromJson('["opened","synchronize","reopened","ready_for_review"]'), github.event.action) || (github.event.action == 'labeled' && github.event.label.name == 'deploy-dev'))
+    if: &deploy-dev |
+      github.event_name == 'pull_request' && github.event.pull_request.draft == false &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      contains(github.event.pull_request.labels.*.name, 'deploy-dev') &&
+      (contains(fromJSON('["opened","synchronize","reopened","ready_for_review"]'), github.event.action) ||
+       (github.event.action == 'labeled' && github.event.label.name == 'deploy-dev'))
     needs: build-and-test
     environment: Development
     runs-on: ubuntu-latest
     concurrency:
       group: ${{ github.repository }}-dev
+      queue: max
     steps:
       - uses: frasermolyneux/actions/terraform-plan-and-apply@977ddbedf7f5c6e2fae98ff1d6ec6a9c7669d778 # terraform-plan-and-apply/v6.0.0
         with:
@@ -152,12 +183,13 @@ jobs:
       contents: read
       id-token: write
       pull-requests: write
-    if: github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]' && contains(github.event.pull_request.labels.*.name, 'deploy-dev') && (contains(fromJson('["opened","synchronize","reopened","ready_for_review"]'), github.event.action) || (github.event.action == 'labeled' && github.event.label.name == 'deploy-dev'))
+    if: *deploy-dev
     environment: Development
     needs: terraform-plan-and-apply-dev
     runs-on: ubuntu-latest
     concurrency:
       group: ${{ github.repository }}-dev
+      queue: max
     steps:
       - uses: frasermolyneux/actions/deploy-sql-database@182b469ae6d029d287cfaf16e2453789b825284b # deploy-sql-database/v2.0.1
         with:
@@ -175,12 +207,13 @@ jobs:
       contents: read
       id-token: write
       pull-requests: write
-    if: github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]' && contains(github.event.pull_request.labels.*.name, 'deploy-dev') && (contains(fromJson('["opened","synchronize","reopened","ready_for_review"]'), github.event.action) || (github.event.action == 'labeled' && github.event.label.name == 'deploy-dev'))
+    if: *deploy-dev
     environment: Development
     needs: [build-and-test, terraform-plan-and-apply-dev, deploy-sql-database-dev]
     runs-on: ubuntu-latest
     concurrency:
       group: ${{ github.repository }}-dev
+      queue: max
     steps:
       - uses: frasermolyneux/actions/deploy-app-service@977ddbedf7f5c6e2fae98ff1d6ec6a9c7669d778 # deploy-app-service/v6.0.0
         with:
@@ -188,7 +221,7 @@ jobs:
           web-app-name: ${{ needs.terraform-plan-and-apply-dev.outputs.web_app_name_v1 }}
           resource-group-name: ${{ needs.terraform-plan-and-apply-dev.outputs.web_app_resource_group_v1 }}
           info-url: "https://${{ needs.terraform-plan-and-apply-dev.outputs.web_app_name_v1 }}.azurewebsites.net/v1.0/info"
-          expected-version: ${{ needs.build-and-test.outputs.build_version }}
+          expected-version: ${{ needs.build-and-test.outputs.api_info_build_version }}
           AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
           AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
           AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
@@ -196,19 +229,20 @@ jobs:
       - uses: frasermolyneux/actions/wait-for-version@977ddbedf7f5c6e2fae98ff1d6ec6a9c7669d778 # wait-for-version/v6.0.0
         with:
           info-url: "https://${{ needs.terraform-plan-and-apply-dev.outputs.web_app_name_v1 }}.azurewebsites.net/v1.0/info"
-          expected-version: ${{ needs.build-and-test.outputs.build_version }}
+          expected-version: ${{ needs.build-and-test.outputs.api_info_build_version }}
 
   app-service-deploy-v2-dev:
     permissions:
       contents: read
       id-token: write
       pull-requests: write
-    if: github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]' && contains(github.event.pull_request.labels.*.name, 'deploy-dev') && (contains(fromJson('["opened","synchronize","reopened","ready_for_review"]'), github.event.action) || (github.event.action == 'labeled' && github.event.label.name == 'deploy-dev'))
+    if: *deploy-dev
     environment: Development
     needs: [build-and-test, terraform-plan-and-apply-dev, deploy-sql-database-dev]
     runs-on: ubuntu-latest
     concurrency:
       group: ${{ github.repository }}-dev
+      queue: max
     steps:
       - uses: frasermolyneux/actions/deploy-app-service@977ddbedf7f5c6e2fae98ff1d6ec6a9c7669d778 # deploy-app-service/v6.0.0
         with:
@@ -216,7 +250,7 @@ jobs:
           web-app-name: ${{ needs.terraform-plan-and-apply-dev.outputs.web_app_name_v2 }}
           resource-group-name: ${{ needs.terraform-plan-and-apply-dev.outputs.web_app_resource_group_v2 }}
           info-url: "https://${{ needs.terraform-plan-and-apply-dev.outputs.web_app_name_v2 }}.azurewebsites.net/v2.0/info"
-          expected-version: ${{ needs.build-and-test.outputs.build_version }}
+          expected-version: ${{ needs.build-and-test.outputs.api_info_build_version }}
           AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
           AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
           AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
@@ -224,24 +258,51 @@ jobs:
       - uses: frasermolyneux/actions/wait-for-version@977ddbedf7f5c6e2fae98ff1d6ec6a9c7669d778 # wait-for-version/v6.0.0
         with:
           info-url: "https://${{ needs.terraform-plan-and-apply-dev.outputs.web_app_name_v2 }}.azurewebsites.net/v2.0/info"
-          expected-version: ${{ needs.build-and-test.outputs.build_version }}
+          expected-version: ${{ needs.build-and-test.outputs.api_info_build_version }}
 
   terraform-plan-prd:
     permissions:
       contents: read
       id-token: write
       pull-requests: write
-    if: github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'run-prd-plan') && (contains(fromJson('["opened","synchronize","reopened","ready_for_review"]'), github.event.action) || (github.event.action == 'labeled' && github.event.label.name == 'run-prd-plan'))
+    if: |
+      !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.draft == false &&
+      contains(github.event.pull_request.labels.*.name, 'run-prd-plan') &&
+      ((github.workflow_ref == format('{0}/.github/workflows/pr-verify.yml@{1}', github.repository, github.ref) &&
+        contains(fromJSON('["opened","synchronize","reopened","ready_for_review"]'), github.event.action) &&
+        needs.build-and-test.result == 'success') ||
+       (github.workflow_ref == format('{0}/.github/workflows/pr-controls.yml@{1}', github.repository, github.ref) &&
+        github.event.action == 'labeled' && github.event.label.name == 'run-prd-plan' &&
+        needs.build-and-test.result == 'skipped'))
     needs: build-and-test
     environment: Production
     runs-on: ubuntu-latest
     concurrency:
       group: ${{ github.repository }}-prd
+      queue: max
     env:
       AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
       AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
       AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
     steps:
+      - name: Reject a label retry without current verification
+        if: github.event.action == 'labeled' && inputs.verified-attempt != github.run_attempt
+        run: |
+          echo "::error::Re-run all PR Controls jobs to verify source validation again before planning."
+          exit 1
+      - name: Confirm the PR still requests a production plan on this merge
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $pr = gh api "repos/$env:GITHUB_REPOSITORY/pulls/$env:PR_NUMBER" | ConvertFrom-Json -ErrorAction Stop
+          if ($LASTEXITCODE -ne 0 -or $pr.state -ne 'open' -or $pr.draft -isnot [bool] -or $pr.draft -or
+              $pr.head.sha -ne $env:HEAD_SHA -or $pr.merge_commit_sha -ne $env:GITHUB_SHA -or
+              'run-prd-plan' -notin $pr.labels.name) {
+            throw "Cannot confirm a current run-prd-plan request for this PR merge. Check the PR and request again."
+          }
       - uses: frasermolyneux/actions/terraform-plan@977ddbedf7f5c6e2fae98ff1d6ec6a9c7669d778 # terraform-plan/v6.0.0
         with:
           terraform-version: "1.17.1"
@@ -254,7 +315,10 @@ jobs:
 
   test-results:
     name: Test results summary
-    if: always() && github.event.pull_request.draft == false
+    if: |
+      always() && github.event_name == 'pull_request' && github.event.pull_request.draft == false &&
+      github.workflow_ref == format('{0}/.github/workflows/pr-verify.yml@{1}', github.repository, github.ref) &&
+      contains(fromJSON('["opened","synchronize","reopened","ready_for_review"]'), github.event.action)
     needs: [build-and-test]
     permissions:
       pull-requests: write

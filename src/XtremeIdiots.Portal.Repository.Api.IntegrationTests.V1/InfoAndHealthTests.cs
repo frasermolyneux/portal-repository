@@ -47,6 +47,7 @@ public class InfoAndHealthTests : IClassFixture<CustomWebApplicationFactory>, IA
         Assert.True(response.StatusCode == HttpStatusCode.OK, content);
 
         var document = JObject.Parse(content);
+        Assert.StartsWith("3.0.", document["openapi"]!.Value<string>()!);
         Assert.All(((JObject)document["components"]!["schemas"]!).Properties(),
             schema => Assert.Matches("^[a-zA-Z0-9._-]+$", schema.Name));
         var archive = document["paths"]!["/user-profile/{userProfileId}/archive"]!["post"];

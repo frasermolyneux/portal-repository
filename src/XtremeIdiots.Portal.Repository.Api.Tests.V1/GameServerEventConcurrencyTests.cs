@@ -42,7 +42,7 @@ public sealed class GameServerEventConcurrencyTests
             try
             {
                 await observer.Entered.Task.WaitAsync(TimeSpan.FromSeconds(30));
-                Assert.NotSame(secondRequest, await Task.WhenAny(secondRequest, Task.Delay(300)));
+                await Assert.ThrowsAsync<TimeoutException>(() => secondRequest.WaitAsync(TimeSpan.FromMilliseconds(300)));
             }
             finally
             {

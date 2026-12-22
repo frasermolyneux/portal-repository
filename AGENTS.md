@@ -1,19 +1,21 @@
 # AGENTS.md — portal-repository
 
+Follow the shared [delivery workflow](https://github.com/frasermolyneux/.github/blob/main/docs/delivery-workflow.md).
+
 Portal Repository owns the versioned repository APIs, SQL database project, generated EF Core data layer, typed clients, consumer-testing package, settings contracts, and Azure infrastructure.
 
 ## Stack and layout
 
 - `src/XtremeIdiots.Portal.Repository.slnx` — .NET solution.
-- `src/XtremeIdiots.Portal.Repository.Api.V1` and `.Api.V2` — separate ASP.NET Core API hosts targeting .NET 9.
+- `src/XtremeIdiots.Portal.Repository.Api.V1` and `.Api.V2` — separate ASP.NET Core API hosts targeting .NET 11.
 - `src/XtremeIdiots.Portal.Repository.Abstractions.V1` and `.V2` — published API contracts.
 - `src/XtremeIdiots.Portal.Repository.Api.Client.V1`, `.V2`, and `.Api.Client.Testing` — published consumer packages.
 - `src/XtremeIdiots.Portal.Repository.Database` — SQL database project and deployment scripts.
-- `src/XtremeIdiots.Portal.Repository.DataLib` — EF Core 9 model generated from the database DACPAC.
+- `src/XtremeIdiots.Portal.Repository.DataLib` — EF Core 10 model generated from the database DACPAC.
 - `src/*Tests*` — unit, client, package, current V1/V2 integration, and explicitly legacy integration suites.
 - `terraform` — App Services, SQL database, APIM product/versioning/policy, storage, monitoring, and remote-state consumption.
 
-API hosts target `net9.0`; libraries, clients, and most tests target `net9.0;net10.0`. The exact SDK is pinned in `global.json`.
+API hosts and their integration/controller tests target `net11.0`; reusable libraries, clients, contracts, and their tests target `net10.0;net11.0`. The exact .NET 11 SDK is pinned in `global.json`.
 
 ## Useful commands
 
@@ -46,5 +48,10 @@ Run Terraform init/validate/plan only when infrastructure changes require it, us
 - `docs/testing.md`
 - `docs/settings-contracts-compatibility-shim.md`
 
+## PR verification and deployment
+
+Follow the [PR event matrix](README.md#route-to-live). Only non-draft PR Verify source validation supplies the required `build-and-test` evidence. Preserve the run name with PR number, event action and tested merge SHA. Wait for that validation before adding `run-prd-plan`; do not rebuild to request a plan. Keep PR Controls in a separate workflow, isolate source cancellation from stateful jobs and use same-run artifacts for `deploy-dev`. Development is ephemeral (daily teardown scheduled for 23:05 UTC).
+
+Retry a label-requested production plan by re-running all PR Controls jobs. Require same-attempt verification for that path and recheck the live PR request inside the Production slot for both source and control plans.
 
 CI-only main pushes are excluded by deployment push-path filters before workflow concurrency; they do not enqueue or displace cloud/backend deployments. Automatic deployment requires a change to the workload inputs already declared by the deployment filters; scheduled maintenance and explicit workflow dispatch retain their existing behavior. A deployment-workflow-only change requires explicit dispatch to exercise cloud operations.

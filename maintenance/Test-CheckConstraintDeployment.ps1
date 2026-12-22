@@ -32,7 +32,7 @@ function Invoke-Package([string[]]$arguments) {
 }
 
 function Build-Fixture {
-    dotnet build $project --configuration Release --nologo --verbosity quiet
+    dotnet build $project --configuration Release --nologo --verbosity quiet --disable-build-servers
     if ($LASTEXITCODE -ne 0) { throw 'Fixture DACPAC build failed.' }
 }
 

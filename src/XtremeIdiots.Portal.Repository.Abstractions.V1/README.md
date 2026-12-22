@@ -76,7 +76,7 @@ BanFileMonitorDto banFileMonitor;
 
 ## Build and Package Information
 
-- **Target Framework**: .NET 9.0
+- **Target Frameworks**: .NET 10.0 and .NET 11.0
 - **Package ID**: XtremeIdiots.Portal.Repository.Abstractions.V1
 - **Root Namespace**: XtremeIdiots.Portal.Repository.Abstractions.V1
 - **Generate Package**: true
