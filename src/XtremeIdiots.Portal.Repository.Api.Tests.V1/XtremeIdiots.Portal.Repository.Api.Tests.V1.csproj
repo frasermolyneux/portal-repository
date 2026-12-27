@@ -19,8 +19,8 @@
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="11.0.1" />
-        <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.16" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
         <PackageReference Include="MX.Caching.Testing" Version="0.2.2" />
         <!-- Pin patched version to override vulnerable transitive (NU1903: CVE-2026-50648 and related, affected <= 10.0.9) pulled via Microsoft.NET.Test.Sdk. -->
         <PackageReference Include="System.Security.Cryptography.Xml" Version="11.0.1" />
