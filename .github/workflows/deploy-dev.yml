@@ -199,7 +199,7 @@ jobs:
     concurrency:
       group: ${{ github.repository }}-dev
     steps:
-      - uses: frasermolyneux/actions/apim-api-import@a6271c58ed8e8f3b6fbdb738ac7566863fdc38c8 # apim-api-import/v1.0.4
+      - uses: frasermolyneux/actions/apim-api-import@2e47693dc3cf8a5d79b9d2bd699d64ac328a12f5 # apim-api-import/v4.0.0
         with:
           api-id: "repository-api-v1"
           api-display-name: "Repository API"
@@ -217,7 +217,7 @@ jobs:
           AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
           AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      - uses: frasermolyneux/actions/apim-api-import@a6271c58ed8e8f3b6fbdb738ac7566863fdc38c8 # apim-api-import/v1.0.4
+      - uses: frasermolyneux/actions/apim-api-import@2e47693dc3cf8a5d79b9d2bd699d64ac328a12f5 # apim-api-import/v4.0.0
         with:
           api-id: "repository-api-v2"
           api-display-name: "Repository API"
