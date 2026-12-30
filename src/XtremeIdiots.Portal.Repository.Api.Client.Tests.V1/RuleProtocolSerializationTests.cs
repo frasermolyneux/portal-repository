@@ -329,7 +329,7 @@ public sealed class RuleProtocolSerializationTests
 
         Assert.Equal("AgentObservedConnection", runtime.GetProperty("identityModel").GetString());
         Assert.Equal("Connected", player.GetProperty("state").GetString());
-        Assert.True(player.GetProperty("connectionGeneration").ValueKind == JsonValueKind.Null);
+        Assert.Equal(JsonValueKind.Null, player.GetProperty("connectionGeneration").ValueKind);
         Assert.Contains(typeof(RuleConnectionBindingDto).Assembly.GetExportedTypes(),
             type => type == typeof(RuleServerCapabilitiesDto));
     }
