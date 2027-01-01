@@ -74,6 +74,44 @@ public sealed class VoiceControllerTests
         Assert.Equal((byte)VoiceSessionEndReason.MissingFromCompleteObservation, session.EndReason);
     }
 
+    [Fact]
+    public async Task ProfileListSearchesPagesAndReportsLatestCountryWithoutExposingUid()
+    {
+        using var context = DbContextHelper.CreateInMemoryContext();
+        var server = await Seed(context);
+        var time = new Clock();
+        var api = (IVoiceApi)new VoiceController(context, time);
+        await api.Observe(server, Observation(time.GetUtcNow().UtcDateTime) with
+        {
+            Members = [Member() with { Nickname = "Alpha", CountryCode = "GB", CountryName = "United Kingdom" }]
+        });
+        time.Advance(30);
+        await api.Observe(server, Observation(time.GetUtcNow().UtcDateTime) with { Members = [] });
+        time.Advance(30);
+        await api.Observe(server, Observation(time.GetUtcNow().UtcDateTime) with
+        {
+            Members = [Member() with { Nickname = "Alpha", CountryCode = "DE", CountryName = "Germany" }]
+        });
+        var uid = (await context.VoiceIdentities.SingleAsync()).UniqueIdentifier;
+
+        var all = (await api.GetProfiles()).Result!;
+        var row = Assert.Single(all.Data!.Items!);
+        Assert.Equal("Alpha", row.Nickname);
+        Assert.Equal("DE", row.CountryCode);
+        Assert.Equal(2, row.SessionCount);
+        Assert.Equal(1, all.Pagination!.TotalCount);
+        Assert.Equal(uid, (await api.GetProfile(row.VoiceIdentityId)).Result!.Data!.UniqueIdentifier);
+        Assert.Single((await api.GetProfiles("lph")).Result!.Data!.Items!);
+        Assert.Single((await api.GetProfiles(uid)).Result!.Data!.Items!);
+        var none = (await api.GetProfiles("nobody")).Result!;
+        Assert.Empty(none.Data!.Items!);
+        Assert.Equal(1, none.Pagination!.TotalCount);
+        Assert.Equal(0, none.Pagination.FilteredCount);
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.GetProfiles(takeEntries: 101)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.GetProfiles(skipEntries: -1)).StatusCode);
+        Assert.DoesNotContain(uid, JsonSerializer.Serialize((await api.GetPublicSnapshot(server)).Result!.Data));
+    }
+
     [Theory]
     [InlineData(VoiceObservationStatus.Partial)]
     [InlineData(VoiceObservationStatus.QueryFailed)]

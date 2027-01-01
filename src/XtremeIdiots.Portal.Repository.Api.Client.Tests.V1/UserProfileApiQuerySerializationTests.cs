@@ -35,6 +35,12 @@ public class UserProfileApiQuerySerializationTests
         Assert.Equal($"v1/voice-servers/{server}/snapshot", rest.LastResource);
         await api.GetPublicSnapshot(server, cancellation.Token);
         Assert.Equal($"v1/voice-servers/{server}/public-snapshot", rest.LastResource);
+        await api.GetProfiles("a&b", 20, 10, Abstractions.Models.V1.Voice.VoiceProfilesOrder.NicknameAsc, cancellation.Token);
+        Assert.Equal("v1/voice-profiles", rest.LastResource);
+        Assert.Equal("a&b", rest.Query["filterString"]);
+        Assert.Equal("20", rest.Query["skipEntries"]);
+        Assert.Equal("10", rest.Query["takeEntries"]);
+        Assert.Equal("NicknameAsc", rest.Query["order"]);
         await api.GetProfile(profile, cancellation.Token);
         Assert.Equal($"v1/voice-profiles/{profile}", rest.LastResource);
         var from = DateTime.UtcNow;

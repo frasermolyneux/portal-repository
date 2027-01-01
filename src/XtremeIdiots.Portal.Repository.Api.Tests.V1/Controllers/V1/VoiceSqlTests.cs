@@ -16,6 +16,28 @@ namespace XtremeIdiots.Portal.Repository.Api.Tests.V1.Controllers.V1;
 public sealed class VoiceSqlTests
 {
     [Fact]
+    public Task ProfileListTranslatesToSqlServerForEveryOrder() =>
+        SqlServerTestDatabase.RunAsync(async connectionString =>
+        {
+            var options = new DbContextOptionsBuilder<PortalDbContext>().UseSqlServer(connectionString).Options;
+            await using var context = new PortalDbContext(options);
+            var server = await VoiceControllerTests.Seed(context);
+            var clock = new VoiceControllerTests.Clock();
+            var api = (IVoiceApi)new VoiceController(context, clock);
+            await api.Observe(server, VoiceControllerTests.Observation(clock.GetUtcNow().UtcDateTime) with
+            {
+                Members = [VoiceControllerTests.Member() with { CountryCode = "GB", CountryName = "United Kingdom" }]
+            });
+            foreach (var order in Enum.GetValues<VoiceProfilesOrder>())
+            {
+                var row = Assert.Single((await api.GetProfiles(order: order)).Result!.Data!.Items!);
+                Assert.Equal("GB", row.CountryCode);
+                Assert.Equal(1, row.SessionCount);
+            }
+            Assert.Single((await api.GetProfiles(VoiceControllerTests.Member().UniqueIdentifier)).Result!.Data!.Items!);
+        });
+
+    [Fact]
     public Task MaximumRosterUsesOneIdentityReadAndPreservesExistingSessions() =>
         SqlServerTestDatabase.RunAsync(async connectionString =>
         {

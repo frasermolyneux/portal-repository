@@ -36,6 +36,48 @@ public sealed class FakeVoiceApi : IVoiceApi
         Get(snapshots, serverId, cancellationToken);
     public Task<ApiResult<VoicePublicSnapshotDto>> GetPublicSnapshot(Guid serverId, CancellationToken cancellationToken = default) =>
         Get(publicSnapshots, serverId, cancellationToken);
+    public Task<ApiResult<CollectionModel<VoiceProfileSummaryDto>>> GetProfiles(string? filterString = null, int skipEntries = 0,
+        int takeEntries = 20, VoiceProfilesOrder order = VoiceProfilesOrder.LastSeenDesc, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (skipEntries < 0 || takeEntries is < 1 or > 100 || filterString?.Length > 128 || !Enum.IsDefined(order))
+        {
+            return Task.FromResult(new ApiResult<CollectionModel<VoiceProfileSummaryDto>>(HttpStatusCode.BadRequest));
+        }
+        var filter = filterString?.Trim();
+        var matches = profiles.Values.Where(p => string.IsNullOrEmpty(filter) ||
+            p.Nickname.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(p.UniqueIdentifier, filter, StringComparison.Ordinal)).ToList();
+        var ordered = order switch
+        {
+            VoiceProfilesOrder.LastSeenAsc => matches.OrderBy(p => p.LastSeenUtc),
+            VoiceProfilesOrder.FirstSeenDesc => matches.OrderByDescending(p => p.FirstSeenUtc),
+            VoiceProfilesOrder.FirstSeenAsc => matches.OrderBy(p => p.FirstSeenUtc),
+            VoiceProfilesOrder.NicknameAsc => matches.OrderBy(p => p.Nickname, StringComparer.OrdinalIgnoreCase),
+            VoiceProfilesOrder.NicknameDesc => matches.OrderByDescending(p => p.Nickname, StringComparer.OrdinalIgnoreCase),
+            _ => matches.OrderByDescending(p => p.LastSeenUtc)
+        };
+        var rows = ordered.ThenBy(p => p.VoiceIdentityId).Skip(skipEntries).Take(takeEntries).Select(p =>
+        {
+            var history = sessions.GetValueOrDefault(p.VoiceIdentityId) ?? [];
+            var latest = history.OrderByDescending(s => s.StartUtc).FirstOrDefault();
+            return new VoiceProfileSummaryDto
+            {
+                VoiceIdentityId = p.VoiceIdentityId,
+                Nickname = p.Nickname,
+                FirstSeenUtc = p.FirstSeenUtc,
+                LastSeenUtc = p.LastSeenUtc,
+                CountryCode = latest?.CountryCode,
+                CountryName = latest?.CountryName,
+                SessionCount = history.Count
+            };
+        }).ToList();
+        return Task.FromResult(new ApiResult<CollectionModel<VoiceProfileSummaryDto>>(HttpStatusCode.OK,
+            new ApiResponse<CollectionModel<VoiceProfileSummaryDto>>(new CollectionModel<VoiceProfileSummaryDto>(rows))
+            {
+                Pagination = new ApiPagination(profiles.Count, matches.Count, skipEntries, takeEntries)
+            }));
+    }
     public Task<ApiResult<VoiceProfileDto>> GetProfile(Guid voiceIdentityId, CancellationToken cancellationToken = default) =>
         Get(profiles, voiceIdentityId, cancellationToken);
     public Task<ApiResult<VoiceSessionPageDto>> GetSessions(Guid voiceIdentityId, DateTime? fromUtc = null, DateTime? toUtc = null,
