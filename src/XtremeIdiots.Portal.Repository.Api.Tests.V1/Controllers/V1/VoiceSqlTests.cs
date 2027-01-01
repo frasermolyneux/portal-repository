@@ -16,6 +16,48 @@ namespace XtremeIdiots.Portal.Repository.Api.Tests.V1.Controllers.V1;
 public sealed class VoiceSqlTests
 {
     [Fact]
+    public Task ProfileListTranslatesToSqlServerForEveryOrder() =>
+        SqlServerTestDatabase.RunAsync(async connectionString =>
+        {
+            var options = new DbContextOptionsBuilder<PortalDbContext>().UseSqlServer(connectionString).Options;
+            await using var context = new PortalDbContext(options);
+            var server = await VoiceControllerTests.Seed(context);
+            var clock = new VoiceControllerTests.Clock();
+            var api = (IVoiceApi)new VoiceController(context, clock);
+            await api.Observe(server, VoiceControllerTests.Observation(clock.GetUtcNow().UtcDateTime) with
+            {
+                Members = [VoiceControllerTests.Member() with { CountryCode = "GB", CountryName = "United Kingdom" }]
+            });
+            foreach (var order in Enum.GetValues<VoiceProfilesOrder>())
+            {
+                var row = Assert.Single((await api.GetProfiles(order: order)).Result!.Data!.Items!);
+                Assert.Equal("GB", row.CountryCode);
+                Assert.Equal(1, row.SessionCount);
+            }
+            Assert.Single((await api.GetProfiles(VoiceControllerTests.Member().UniqueIdentifier)).Result!.Data!.Items!);
+
+            // A second session with the same start: the country pair must come from one session.
+            var first = await context.VoiceSessions.SingleAsync();
+            context.VoiceSessions.Add(new VoiceSession
+            {
+                VoiceSessionId = Guid.NewGuid(),
+                VoiceIdentityId = first.VoiceIdentityId,
+                GameServerId = first.GameServerId,
+                ConnectionKey = "second",
+                StartUtc = first.StartUtc,
+                LastConfirmedUtc = first.LastConfirmedUtc,
+                EndUtc = first.LastConfirmedUtc,
+                EndReason = (byte)VoiceSessionEndReason.MissingFromCompleteObservation,
+                CountryCode = "DE",
+                CountryName = "Germany"
+            });
+            await context.SaveChangesAsync();
+            var tied = Assert.Single((await api.GetProfiles()).Result!.Data!.Items!);
+            var latest = (await api.GetSessions(first.VoiceIdentityId, takeEntries: 1)).Result!.Data!.Items[0];
+            Assert.Equal((latest.CountryCode, latest.CountryName), (tied.CountryCode, tied.CountryName));
+        });
+
+    [Fact]
     public Task MaximumRosterUsesOneIdentityReadAndPreservesExistingSessions() =>
         SqlServerTestDatabase.RunAsync(async connectionString =>
         {

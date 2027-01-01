@@ -39,6 +39,12 @@ public sealed class VoiceTests(CustomWebApplicationFactory factory) : IClassFixt
         var reference = responseSchema["$ref"]!.Value<string>()!;
         Assert.NotNull(schema["components"]!["schemas"]![reference.Split('/').Last()]!["properties"]!["data"]);
         Assert.NotNull(schema["paths"]!["/voice-profiles/{voiceIdentityId}/sessions"]);
+        Assert.NotNull(schema["paths"]!["/voice-profiles"]!["get"]);
+        using var listResponse = await client.GetAsync("/v1.0/voice-profiles?order=NicknameAsc&takeEntries=5");
+        Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
+        var list = JObject.Parse(await listResponse.Content.ReadAsStringAsync());
+        Assert.NotNull(list["data"]!["items"]);
+        Assert.NotNull(list["pagination"]!["totalCount"]);
         Assert.Null(schema["paths"]!["/v1.0/voice-servers/{serverId}/public-snapshot"]);
     }
 }

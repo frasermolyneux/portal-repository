@@ -118,6 +118,32 @@ public sealed record VoiceProfileDto
     public string Nickname { get; init; } = "";
     public DateTime FirstSeenUtc { get; init; }
     public DateTime LastSeenUtc { get; init; }
+
+    /// <summary>TeamSpeak unique identifier. Restricted audiences only; never part of a public projection.</summary>
+    public string? UniqueIdentifier { get; init; }
+}
+
+public enum VoiceProfilesOrder
+{
+    LastSeenDesc,
+    LastSeenAsc,
+    FirstSeenDesc,
+    FirstSeenAsc,
+    NicknameAsc,
+    NicknameDesc
+}
+
+public sealed record VoiceProfileSummaryDto
+{
+    public Guid VoiceIdentityId { get; init; }
+    public string Nickname { get; init; } = "";
+    public DateTime FirstSeenUtc { get; init; }
+    public DateTime LastSeenUtc { get; init; }
+
+    /// <summary>Country observed on the most recently started session.</summary>
+    public string? CountryCode { get; init; }
+    public string? CountryName { get; init; }
+    public int SessionCount { get; init; }
 }
 
 public sealed record VoiceSessionDto

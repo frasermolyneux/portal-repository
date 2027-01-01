@@ -342,7 +342,8 @@ document strips the version prefix for APIM.
 | PUT | `/voice-servers/{serverId}/observations` | `VoiceObservationDto` to `VoiceSnapshotDto` |
 | GET | `/voice-servers/{serverId}/snapshot` | Privileged `VoiceSnapshotDto`, last good tree plus attempt status |
 | GET | `/voice-servers/{serverId}/public-snapshot` | Allowlisted `VoicePublicSnapshotDto` |
-| GET | `/voice-profiles/{voiceIdentityId}` | `VoiceProfileDto`, current nickname and first/last observation |
+| GET | `/voice-profiles` | Paged `VoiceProfileSummaryDto` collection; `filterString` (nickname part or whole UID), `skipEntries`, `takeEntries` 1-100, `order` |
+| GET | `/voice-profiles/{voiceIdentityId}` | `VoiceProfileDto`, current nickname, first/last observation and UID (restricted audiences only) |
 | GET | `/voice-profiles/{voiceIdentityId}/sessions` | `VoiceSessionPageDto`, `items` plus `hasMore` |
 | DELETE | `/voice-profiles/{voiceIdentityId}` | Erase identity, sessions and snapshot membership |
 
