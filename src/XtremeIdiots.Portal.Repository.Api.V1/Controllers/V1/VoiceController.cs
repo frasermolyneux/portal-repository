@@ -20,6 +20,7 @@ namespace XtremeIdiots.Portal.RepositoryWebApi.Controllers.V1;
 [Route("v{version:apiVersion}")]
 public sealed class VoiceController(PortalDbContext context, TimeProvider? timeProvider = null) : ControllerBase, IVoiceApi
 {
+    private const int MaxIconsPerServer = 256;
     private static readonly TimeSpan Freshness = TimeSpan.FromSeconds(120);
     private readonly TimeProvider clock = timeProvider ?? TimeProvider.System;
 
@@ -55,6 +56,21 @@ public sealed class VoiceController(PortalDbContext context, TimeProvider? timeP
         CancellationToken cancellationToken = default) =>
         (await ((IVoiceApi)this).GetProfiles(filterString, skipEntries, takeEntries, order, cancellationToken)
             .ConfigureAwait(false)).ToHttpResult();
+
+    [HttpPut("voice-servers/{serverId:guid}/icons/{iconId:long}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [RequestSizeLimit(131_072)]
+    public async Task<IActionResult> PutIcon(Guid serverId, long iconId, [FromBody] VoiceIconDto icon, CancellationToken cancellationToken) =>
+        (await ((IVoiceApi)this).PutIcon(serverId, iconId, icon, cancellationToken).ConfigureAwait(false)).ToHttpResult();
+
+    [HttpGet("voice-servers/{serverId:guid}/icons/{iconId:long}")]
+    [ProducesResponseType<ApiResponse<VoiceIconDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetIcon(Guid serverId, long iconId, CancellationToken cancellationToken) =>
+        (await ((IVoiceApi)this).GetIcon(serverId, iconId, cancellationToken).ConfigureAwait(false)).ToHttpResult();
 
     [HttpGet("voice-profiles/{voiceIdentityId:guid}")]
     [ProducesResponseType<ApiResponse<VoiceProfileDto>>(StatusCodes.Status200OK)]
@@ -217,8 +233,90 @@ public sealed class VoiceController(PortalDbContext context, TimeProvider? timeP
             }
             await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-            return new ApiResponse<VoiceSnapshotDto>(Project(snapshot, clock.GetUtcNow().UtcDateTime)).ToApiResult();
+            var projected = await WithStoredIcons(Project(snapshot, clock.GetUtcNow().UtcDateTime), cancellationToken).ConfigureAwait(false);
+            return new ApiResponse<VoiceSnapshotDto>(projected).ToApiResult();
         }).ConfigureAwait(false);
+    }
+
+    async Task<ApiResult> IVoiceApi.PutIcon(Guid serverId, long iconId, VoiceIconDto icon, CancellationToken cancellationToken)
+    {
+        if (!VoiceIconImage.TryValidate(iconId, icon?.Content, out var contentType))
+        {
+            return new ApiResult(HttpStatusCode.BadRequest, new ApiResponse(new ApiError("VOICE_INVALID_ICON",
+                "A PNG, JPEG or GIF of at most 64 KiB and 128x128 pixels, whose CRC32 is the icon ID, is required.")));
+        }
+
+        return await context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            context.ChangeTracker.Clear();
+            await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            await VoiceDataLock.AcquireAsync(context, cancellationToken).ConfigureAwait(false);
+            if (!await IsVoiceServer(serverId, cancellationToken).ConfigureAwait(false))
+            {
+                return new ApiResult(HttpStatusCode.NotFound);
+            }
+            var stored = await context.VoiceIcons.Where(i => i.GameServerId == serverId).Select(i => i.IconId)
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            if (stored.Contains(iconId))
+            {
+                return new ApiResponse().ToApiResult();
+            }
+            if (stored.Count >= MaxIconsPerServer)
+            {
+                var snapshot = await context.VoiceServerSnapshots.AsNoTracking().SingleOrDefaultAsync(
+                    s => s.GameServerId == serverId, cancellationToken).ConfigureAwait(false);
+                var used = snapshot is null ? [] : ReadData(snapshot).Channels.Select(c => c.IconId).OfType<long>().ToHashSet();
+                var unused = stored.Where(id => !used.Contains(id)).ToList();
+                if (stored.Count - unused.Count >= MaxIconsPerServer)
+                {
+                    return new ApiResult(HttpStatusCode.Conflict, new ApiResponse(new ApiError("VOICE_ICON_LIMIT",
+                        "The voice server already has the maximum number of icons in use.")));
+                }
+                context.VoiceIcons.RemoveRange(await context.VoiceIcons
+                    .Where(i => i.GameServerId == serverId && unused.Contains(i.IconId))
+                    .ToListAsync(cancellationToken).ConfigureAwait(false));
+            }
+            context.VoiceIcons.Add(new VoiceIcon
+            {
+                GameServerId = serverId,
+                IconId = iconId,
+                ContentType = contentType,
+                Content = icon!.Content,
+                CreatedUtc = clock.GetUtcNow().UtcDateTime
+            });
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return new ApiResponse().ToApiResult();
+        }).ConfigureAwait(false);
+    }
+
+    async Task<ApiResult<VoiceIconDto>> IVoiceApi.GetIcon(Guid serverId, long iconId, CancellationToken cancellationToken)
+    {
+        if (!await IsVoiceServer(serverId, cancellationToken).ConfigureAwait(false))
+        {
+            return new ApiResult<VoiceIconDto>(HttpStatusCode.NotFound);
+        }
+        var icon = await context.VoiceIcons.AsNoTracking().SingleOrDefaultAsync(
+            i => i.GameServerId == serverId && i.IconId == iconId, cancellationToken).ConfigureAwait(false);
+        return icon is null ? new ApiResult<VoiceIconDto>(HttpStatusCode.NotFound) :
+            new ApiResponse<VoiceIconDto>(new VoiceIconDto { ContentType = icon.ContentType, Content = icon.Content }).ToApiResult();
+    }
+
+    private async Task<VoiceSnapshotDto> WithStoredIcons(VoiceSnapshotDto data, CancellationToken cancellationToken, bool reportMissing = true)
+    {
+        var observed = data.Channels.Select(c => c.IconId).OfType<long>().Distinct().ToList();
+        if (observed.Count == 0)
+        {
+            return data;
+        }
+        var stored = (await context.VoiceIcons.AsNoTracking()
+            .Where(i => i.GameServerId == data.ServerId && observed.Contains(i.IconId))
+            .Select(i => i.IconId).ToListAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
+        return data with
+        {
+            Channels = data.Channels.Select(c => c.IconId is { } id && !stored.Contains(id) ? c with { IconId = null } : c).ToList(),
+            MissingIconIds = reportMissing ? observed.Where(id => !stored.Contains(id)).Take(MaxIconsPerServer).ToList() : []
+        };
     }
 
     async Task<ApiResult<VoiceSnapshotDto>> IVoiceApi.GetSnapshot(Guid serverId, CancellationToken cancellationToken)
@@ -231,7 +329,8 @@ public sealed class VoiceController(PortalDbContext context, TimeProvider? timeP
             s => s.GameServerId == serverId, cancellationToken).ConfigureAwait(false);
         return new ApiResponse<VoiceSnapshotDto>(snapshot is null
             ? new VoiceSnapshotDto { ServerId = serverId }
-            : Project(snapshot, clock.GetUtcNow().UtcDateTime)).ToApiResult();
+            : await WithStoredIcons(Project(snapshot, clock.GetUtcNow().UtcDateTime), cancellationToken, reportMissing: false)
+                .ConfigureAwait(false)).ToApiResult();
     }
 
     async Task<ApiResult<VoicePublicSnapshotDto>> IVoiceApi.GetPublicSnapshot(Guid serverId, CancellationToken cancellationToken)
@@ -256,7 +355,8 @@ public sealed class VoiceController(PortalDbContext context, TimeProvider? timeP
                 Order = c.Order,
                 Name = c.Name,
                 IsSpacer = c.IsSpacer,
-                PasswordProtected = c.PasswordProtected
+                PasswordProtected = c.PasswordProtected,
+                IconId = c.IconId
             }).ToList() : [],
             Members = online ? snapshot.Members.Select(m => new VoicePublicMemberDto
             {
@@ -451,7 +551,7 @@ public sealed class VoiceController(PortalDbContext context, TimeProvider? timeP
         }
         if (observation.Channels.Any(c => c is null || c.ChannelId <= 0 || c.Order < 0 ||
             string.IsNullOrWhiteSpace(c.Name) || c.Name.Length > 128 || c.Topic?.Length > 1024 ||
-            c.Description?.Length > 8192 || c.Kind?.Length > 32) ||
+            c.Description?.Length > 8192 || c.Kind?.Length > 32 || c.IconId is <= 0 or > uint.MaxValue) ||
             observation.Channels.Select(c => c.ChannelId).Distinct().Count() != observation.Channels.Count)
         {
             return false;

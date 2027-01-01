@@ -15,6 +15,8 @@ public sealed class FakeVoiceApi : IVoiceApi
     private readonly ConcurrentDictionary<Guid, VoiceProfileDto> profiles = new();
     private readonly ConcurrentDictionary<Guid, IReadOnlyList<VoiceSessionDto>> sessions = new();
 
+    private readonly ConcurrentDictionary<(Guid ServerId, long IconId), VoiceIconDto> icons = new();
+
     public FakeVoiceApi SetSnapshot(VoiceSnapshotDto snapshot) { snapshots[snapshot.ServerId] = snapshot; return this; }
     public FakeVoiceApi SetPublicSnapshot(VoicePublicSnapshotDto snapshot) { publicSnapshots[snapshot.ServerId] = snapshot; return this; }
     public FakeVoiceApi SetProfile(VoiceProfileDto profile, IReadOnlyList<VoiceSessionDto>? history = null)
@@ -23,9 +25,10 @@ public sealed class FakeVoiceApi : IVoiceApi
         sessions[profile.VoiceIdentityId] = history ?? [];
         return this;
     }
+    public FakeVoiceApi SetIcon(Guid serverId, long iconId, VoiceIconDto icon) { icons[(serverId, iconId)] = icon; return this; }
     public FakeVoiceApi Reset()
     {
-        snapshots.Clear(); publicSnapshots.Clear(); profiles.Clear(); sessions.Clear();
+        snapshots.Clear(); publicSnapshots.Clear(); profiles.Clear(); sessions.Clear(); icons.Clear();
         return this;
     }
     public Task<ApiResult<VoiceSnapshotDto>> Observe(Guid serverId, VoiceObservationDto observation, CancellationToken cancellationToken = default)
@@ -79,6 +82,20 @@ public sealed class FakeVoiceApi : IVoiceApi
             {
                 Pagination = new ApiPagination(profiles.Count, matches.Count, skipEntries, takeEntries)
             }));
+    }
+
+    public Task<ApiResult> PutIcon(Guid serverId, long iconId, VoiceIconDto icon, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        icons[(serverId, iconId)] = icon;
+        return Task.FromResult(new ApiResult(HttpStatusCode.OK, new ApiResponse()));
+    }
+    public Task<ApiResult<VoiceIconDto>> GetIcon(Guid serverId, long iconId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(icons.TryGetValue((serverId, iconId), out var icon)
+            ? new ApiResult<VoiceIconDto>(HttpStatusCode.OK, new ApiResponse<VoiceIconDto>(icon))
+            : new ApiResult<VoiceIconDto>(HttpStatusCode.NotFound));
     }
     public Task<ApiResult<VoiceProfileDto>> GetProfile(Guid voiceIdentityId, CancellationToken cancellationToken = default) =>
         Get(profiles, voiceIdentityId, cancellationToken);

@@ -125,6 +125,8 @@ public partial class PortalDbContext : DbContext
 
     public virtual DbSet<UserProfileLifecycleOperation> UserProfileLifecycleOperations { get; set; }
 
+    public virtual DbSet<VoiceIcon> VoiceIcons { get; set; }
+
     public virtual DbSet<VoiceIdentity> VoiceIdentities { get; set; }
 
     public virtual DbSet<VoiceServerSnapshot> VoiceServerSnapshots { get; set; }
@@ -792,6 +794,13 @@ public partial class PortalDbContext : DbContext
         modelBuilder.Entity<UserProfileLifecycleOperation>(entity =>
         {
             entity.Property(e => e.OperationId).ValueGeneratedNever();
+        });
+
+        modelBuilder.Entity<VoiceIcon>(entity =>
+        {
+            entity.HasOne(d => d.GameServer).WithMany(p => p.VoiceIcons)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_VoiceIcons_Server");
         });
 
         modelBuilder.Entity<VoiceIdentity>(entity =>
