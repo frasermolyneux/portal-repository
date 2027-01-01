@@ -207,7 +207,7 @@ public sealed class VoiceController(PortalDbContext context, TimeProvider? timeP
             }
             await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-            return new ApiResponse<VoiceSnapshotDto>(Project(snapshot, now)).ToApiResult();
+            return new ApiResponse<VoiceSnapshotDto>(Project(snapshot, clock.GetUtcNow().UtcDateTime)).ToApiResult();
         }).ConfigureAwait(false);
     }
 

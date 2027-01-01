@@ -14,6 +14,20 @@ namespace XtremeIdiots.Portal.Repository.Api.Tests.V1.Controllers.V1;
 public sealed class VoiceControllerTests
 {
     [Fact]
+    public async Task ObservationResponseUsesTheClockAfterReconciliation()
+    {
+        using var context = DbContextHelper.CreateInMemoryContext();
+        var server = await Seed(context);
+        var observed = DateTimeOffset.UtcNow;
+        var api = (IVoiceApi)new VoiceController(context, new ProjectionClock(observed));
+        var result = await api.Observe(server, Observation(observed.UtcDateTime));
+        Assert.Equal(HttpStatusCode.OK, result.StatusCode);
+        Assert.Equal(VoiceSnapshotState.Stale, result.Result!.Data!.State);
+        Assert.Equal(observed.UtcDateTime, result.Result.Data.ObservedUtc);
+        Assert.Single(result.Result.Data.Members);
+    }
+
+    [Fact]
     public async Task FreshnessBoundaryIs120SecondsAndNonVoiceServersAreUnavailable()
     {
         using var context = DbContextHelper.CreateInMemoryContext();
@@ -241,5 +255,10 @@ public sealed class VoiceControllerTests
         private DateTimeOffset now = DateTimeOffset.UtcNow;
         public override DateTimeOffset GetUtcNow() => now;
         public void Advance(int seconds) => now = now.AddSeconds(seconds);
+    }
+    private sealed class ProjectionClock(DateTimeOffset start) : TimeProvider
+    {
+        private int reads;
+        public override DateTimeOffset GetUtcNow() => ++reads > 2 ? start.AddSeconds(121) : start;
     }
 }

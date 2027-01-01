@@ -76,6 +76,10 @@ internal static class NamespaceSchemaValidationRegistry
 
     public static bool TryValidate(string ns, string configuration, bool serverOverride = false)
     {
+        if (string.IsNullOrWhiteSpace(ns) || !string.Equals(ns, ns.Trim(), StringComparison.Ordinal))
+        {
+            return false;
+        }
         var normalizedNamespace = NormalizeNamespace(ns);
 
         try

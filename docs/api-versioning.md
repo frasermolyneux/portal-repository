@@ -453,7 +453,9 @@ Per-server configuration namespace `teamspeak-query` has schema version 1,
 `hostname`, query `port` (default 10022), `virtualServerId`, `username`, `password`,
 `hostKeyFingerprint` (`SHA256:` followed by a canonical 43-character unpadded Base64
 SHA-256 digest), `publicHostname` and `voicePort` (default 9987).
-It is server-only, validated through Settings.Contracts.V1. The existing
+It is server-only, validated through Settings.Contracts.V1. Namespace writes reject
+surrounding whitespace so schema validation and secret protection cannot be bypassed.
+The existing
 GameServerConfigurationSecretProtector externalizes `password` as the versioned
 `teamspeak-query-password` Key Vault secret and resolves it only through the existing
 service-account configuration read flow. No passwords are stored in snapshot JSON.
