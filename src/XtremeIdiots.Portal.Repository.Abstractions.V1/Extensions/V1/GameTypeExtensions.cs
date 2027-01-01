@@ -4,6 +4,9 @@ namespace XtremeIdiots.Portal.Repository.Abstractions.Extensions.V1
 {
     public static class GameTypeExtensions
     {
+        public static bool SupportsGameFeatures(this GameType gameType) =>
+            gameType != GameType.Unknown && gameType != GameType.TeamSpeak3 && Enum.IsDefined(gameType);
+
         /// <summary>
         /// Returns the catalogue owning a game's maps, without changing its server or player identity.
         /// </summary>
@@ -33,6 +36,7 @@ namespace XtremeIdiots.Portal.Repository.Abstractions.Extensions.V1
                 GameType.CallOfDuty4 => "Call of Duty 4",
                 GameType.CallOfDuty4x => "Call of Duty 4x",
                 GameType.CallOfDuty5 => "Call of Duty 5",
+                GameType.TeamSpeak3 => "TeamSpeak 3",
                 _ => gameType.ToString()
             };
         }
@@ -44,6 +48,7 @@ namespace XtremeIdiots.Portal.Repository.Abstractions.Extensions.V1
                 GameType.CallOfDuty2 => "COD2",
                 GameType.CallOfDuty4 => "COD4",
                 GameType.CallOfDuty5 => "COD5",
+                GameType.TeamSpeak3 => "TS3",
                 _ => gameType.ToString()
             };
         }

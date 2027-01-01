@@ -105,4 +105,10 @@ public partial class GameServer
 
     [InverseProperty("GameServer")]
     public virtual SiegeSession? SiegeSession { get; set; }
+
+    [InverseProperty("GameServer")]
+    public virtual VoiceServerSnapshot? VoiceServerSnapshot { get; set; }
+
+    [InverseProperty("GameServer")]
+    public virtual ICollection<VoiceSession> VoiceSessions { get; set; } = new List<VoiceSession>();
 }

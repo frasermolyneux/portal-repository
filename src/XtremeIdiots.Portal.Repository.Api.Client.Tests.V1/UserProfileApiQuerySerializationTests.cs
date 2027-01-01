@@ -18,6 +18,40 @@ namespace XtremeIdiots.Portal.Repository.Api.Client.Tests.V1;
 public class UserProfileApiQuerySerializationTests
 {
     [Fact]
+    public async Task VoiceApiForwardsRoutesBodyPaginationAndCancellation()
+    {
+        var rest = new CapturingRestClientService();
+        var api = new VoiceApi(NullLogger<BaseApi<RepositoryApiClientOptions>>.Instance,
+            new FakeTokenProvider(), rest, CreateOptions());
+        var server = Guid.NewGuid();
+        var profile = Guid.NewGuid();
+        using var cancellation = new CancellationTokenSource();
+        var observation = new Abstractions.Models.V1.Voice.VoiceObservationDto();
+        await api.Observe(server, observation, cancellation.Token);
+        Assert.Equal($"v1/voice-servers/{server}/observations", rest.LastResource);
+        Assert.Equal(Method.Put, rest.LastRequest!.Method);
+        Assert.Same(observation, rest.LastRequest.Parameters.Single(p => p.Type == ParameterType.RequestBody).Value);
+        await api.GetSnapshot(server, cancellation.Token);
+        Assert.Equal($"v1/voice-servers/{server}/snapshot", rest.LastResource);
+        await api.GetPublicSnapshot(server, cancellation.Token);
+        Assert.Equal($"v1/voice-servers/{server}/public-snapshot", rest.LastResource);
+        await api.GetProfile(profile, cancellation.Token);
+        Assert.Equal($"v1/voice-profiles/{profile}", rest.LastResource);
+        var from = DateTime.UtcNow;
+        var to = from.AddDays(1);
+        await api.GetSessions(profile, from, to, 2, 10, cancellation.Token);
+        Assert.Equal($"v1/voice-profiles/{profile}/sessions", rest.LastResource);
+        Assert.Equal(from.ToString("O"), rest.Query["fromUtc"]);
+        Assert.Equal(to.ToString("O"), rest.Query["toUtc"]);
+        Assert.Equal("2", rest.Query["skipEntries"]);
+        Assert.Equal("10", rest.Query["takeEntries"]);
+        Assert.Equal(cancellation.Token, rest.LastCancellationToken);
+        await api.DeleteProfile(profile, cancellation.Token);
+        Assert.Equal($"v1/voice-profiles/{profile}", rest.LastResource);
+        Assert.Equal(Method.Delete, rest.LastRequest.Method);
+    }
+
+    [Fact]
     public async Task Leaderboard_UsesExpectedRouteAndForwardsCancellation()
     {
         var rest = new CapturingRestClientService();

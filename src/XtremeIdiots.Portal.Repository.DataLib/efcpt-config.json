@@ -3,6 +3,8 @@
   "code-generation": {
     "enable-on-configuring": false,
     "generate-mermaid-diagram": false,
+    "file-charset": "utf-8-bom",
+    "file-line-endings": "native",
     "merge-dacpacs": false,
     "refresh-object-lists": true,
     "remove-defaultsql-from-bool-properties": false,
@@ -10,6 +12,7 @@
     "t4-template-path": null,
     "type": "all",
     "use-alternate-stored-procedure-resultset-discovery": false,
+    "use-stored-procedure-resultset-fallback": true,
     "use-data-annotations": true,
     "use-database-names": false,
     "use-database-names-for-routines": true,
@@ -18,6 +21,7 @@
     "use-internal-access-modifiers-for-sprocs-and-functions": false,
     "use-legacy-inflector": false,
     "use-many-to-many-entity": true,
+    "use-max-size-for-string-input-parameters": false,
     "use-nullable-reference-types": true,
     "use-prefix-navigation-naming": false,
     "use-typed-tvp-parameters": true,
@@ -35,6 +39,15 @@
     "root-namespace": "XtremeIdiots.Portal.Repository.DataLib"
   },
   "tables": [
+    {
+      "name": "[dbo].[VoiceIdentities]"
+    },
+    {
+      "name": "[dbo].[VoiceSessions]"
+    },
+    {
+      "name": "[dbo].[VoiceServerSnapshots]"
+    },
     {
       "name": "[dbo].[AdminActions]"
     },

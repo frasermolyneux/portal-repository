@@ -9,6 +9,26 @@ namespace XtremeIdiots.Portal.Repository.Api.Tests.V1.Services.Secrets;
 public sealed class GameServerConfigurationSecretProtectorTests
 {
     [Fact]
+    public async Task TeamSpeakQueryPasswordUsesItsOwnVersionedSecretNamespace()
+    {
+        var server = Guid.NewGuid();
+        var store = new InMemoryGameServerSecretStore();
+        var protector = new GameServerConfigurationSecretProtector(store);
+        var externalized = await protector.ExternalizeSecretsAsync(server, "teamspeak-query",
+            /*lang=json,strict*/
+                                 """{"password":"query-test-password","username":"query-user"}""", CancellationToken.None);
+        Assert.DoesNotContain("query-test-password", externalized);
+        Assert.Equal("query-test-password", store.Get(server, "teamspeak-query-password"));
+        Assert.Contains("SecretId=teamspeak-query-password;Version=testversion", externalized);
+        var resolved = await protector.ResolveSecretsAsync(server, "teamspeak-query", externalized, CancellationToken.None);
+        Assert.Equal("query-test-password", JObject.Parse(resolved)["password"]!.Value<string>());
+        await Assert.ThrowsAsync<InvalidGameServerCredentialReferenceException>(() =>
+            protector.ResolveSecretsAsync(server, "teamspeak-query",
+                /*lang=json,strict*/
+                                     """{"password":"@Portal.KeyVault(SecretId=ftp-password;Version=testversion)"}""", CancellationToken.None));
+    }
+
+    [Fact]
     public async Task ExternalizeSecretsAsync_SftpConfiguration_StoresEachPopulatedSecret()
     {
         var gameServerId = Guid.NewGuid();

@@ -263,6 +263,7 @@ public class FakeRepositoryApiClient : IRepositoryApiClient
     public FakeMapAnalyticsApi MapAnalyticsApi { get; } = new();
     public FakePlayerAnalyticsV2Api PlayerAnalyticsV2Api { get; } = new();
     public FakePlaytimeApi PlaytimeApi { get; } = new();
+    public FakeVoiceApi VoiceApi { get; } = new();
     public ISiegeModeApi? SiegeModeApi { get; set; }
 
     private readonly Lazy<FakeVersionedAdminActionsApi> _adminActions;
@@ -378,6 +379,7 @@ public class FakeRepositoryApiClient : IRepositoryApiClient
     public IVersionedMapAnalyticsApi MapAnalytics => _mapAnalytics.Value;
     public IVersionedPlayerAnalyticsV2Api PlayerAnalyticsV2 => _playerAnalyticsV2.Value;
     public IVersionedPlaytimeApi Playtime => _playtime.Value;
+    public IVersionedVoiceApi Voice => new VersionedVoiceApi(VoiceApi);
     public IVersionedSiegeModeApi SiegeMode => new FakeVersionedSiegeModeApi(
         SiegeModeApi ?? throw new InvalidOperationException("Configure SiegeModeApi before using it."));
 
@@ -422,6 +424,7 @@ public class FakeRepositoryApiClient : IRepositoryApiClient
         MapAnalyticsApi.Reset();
         PlayerAnalyticsV2Api.Reset();
         PlaytimeApi.Reset();
+        VoiceApi.Reset();
         SiegeModeApi = null;
         return this;
     }

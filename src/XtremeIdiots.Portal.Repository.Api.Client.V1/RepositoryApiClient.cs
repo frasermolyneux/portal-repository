@@ -10,6 +10,7 @@ namespace XtremeIdiots.Portal.Repository.Api.Client.V1
         private readonly IVersionedSiegeModeApi? siegeMode;
         private readonly IVersionedRuleExecutionsApi? ruleExecutions;
         private readonly IVersionedRuleConnectionBindingsApi? ruleConnectionBindings;
+        private readonly IVersionedVoiceApi? voice;
 
         public RepositoryApiClient(
             IVersionedAdminActionsApi adminActions,
@@ -186,6 +187,56 @@ namespace XtremeIdiots.Portal.Repository.Api.Client.V1
             IVersionedSiegeModeApi? siegeMode,
             IVersionedRuleExecutionsApi? ruleExecutions = null,
             IVersionedRuleConnectionBindingsApi? ruleConnectionBindings = null)
+            : this(adminActions, banFileMonitors, centralBanFileStatus, chatMessages, dataMaintenance, demos,
+                gameServers, gameServersEvents, gameServersStats, gameTrackerBanner, maps, connectedPlayers,
+                playerAnalytics, players, recentPlayers, reports, userProfiles, tags, apiHealth, apiInfo,
+                notificationTypes, notificationPreferences, notifications, mapRotations, dashboard,
+                globalConfigurations, gameServerConfigurations, liveStatus, globalAnalytics, gameAnalytics,
+                serverAnalytics, dashboardAnalytics, mapAnalytics, playerAnalyticsV2, playtime, siegeMode,
+                ruleExecutions, ruleConnectionBindings, null)
+        {
+        }
+
+        public RepositoryApiClient(
+            IVersionedAdminActionsApi adminActions,
+            IVersionedBanFileMonitorsApi banFileMonitors,
+            IVersionedCentralBanFileStatusApi centralBanFileStatus,
+            IVersionedChatMessagesApi chatMessages,
+            IVersionedDataMaintenanceApi dataMaintenance,
+            IVersionedDemosApi demos,
+            IVersionedGameServersApi gameServers,
+            IVersionedGameServersEventsApi gameServersEvents,
+            IVersionedGameServersStatsApi gameServersStats,
+            IVersionedGameTrackerBannerApi gameTrackerBanner,
+            IVersionedMapsApi maps,
+            IVersionedConnectedPlayersApi connectedPlayers,
+            IVersionedPlayerAnalyticsApi playerAnalytics,
+            IVersionedPlayersApi players,
+            IVersionedRecentPlayersApi recentPlayers,
+            IVersionedReportsApi reports,
+            IVersionedUserProfileApi userProfiles,
+            IVersionedTagsApi tags,
+            IVersionedApiHealthApi apiHealth,
+            IVersionedApiInfoApi apiInfo,
+            IVersionedNotificationTypesApi notificationTypes,
+            IVersionedNotificationPreferencesApi notificationPreferences,
+            IVersionedNotificationsApi notifications,
+            IVersionedMapRotationsApi mapRotations,
+            IVersionedDashboardApi dashboard,
+            IVersionedGlobalConfigurationsApi globalConfigurations,
+            IVersionedGameServerConfigurationsApi gameServerConfigurations,
+            IVersionedLiveStatusApi liveStatus,
+            IVersionedGlobalAnalyticsApi globalAnalytics,
+            IVersionedGameAnalyticsApi gameAnalytics,
+            IVersionedServerAnalyticsApi serverAnalytics,
+            IVersionedDashboardAnalyticsApi dashboardAnalytics,
+            IVersionedMapAnalyticsApi mapAnalytics,
+            IVersionedPlayerAnalyticsV2Api playerAnalyticsV2,
+            IVersionedPlaytimeApi? playtime,
+            IVersionedSiegeModeApi? siegeMode,
+            IVersionedRuleExecutionsApi? ruleExecutions,
+            IVersionedRuleConnectionBindingsApi? ruleConnectionBindings,
+            IVersionedVoiceApi? voice)
         {
             AdminActions = adminActions;
             BanFileMonitors = banFileMonitors;
@@ -226,6 +277,7 @@ namespace XtremeIdiots.Portal.Repository.Api.Client.V1
             this.siegeMode = siegeMode;
             this.ruleExecutions = ruleExecutions;
             this.ruleConnectionBindings = ruleConnectionBindings;
+            this.voice = voice;
         }
 
         public IVersionedAdminActionsApi AdminActions { get; }
@@ -265,6 +317,8 @@ namespace XtremeIdiots.Portal.Repository.Api.Client.V1
         public IVersionedPlayerAnalyticsV2Api PlayerAnalyticsV2 { get; }
         public IVersionedPlaytimeApi Playtime => playtime
             ?? throw new NotSupportedException("The legacy constructor does not configure the playtime API.");
+        public IVersionedVoiceApi Voice => voice
+            ?? throw new NotSupportedException("The legacy constructor does not configure the voice API.");
         public IVersionedSiegeModeApi SiegeMode => siegeMode
             ?? throw new NotSupportedException("The legacy constructor does not configure the Siege Mode API.");
         public IVersionedRuleExecutionsApi RuleExecutions => ruleExecutions

@@ -316,3 +316,141 @@ callers for compatibility, including administrative `AdminForced` links; the
 member BFF must never expose them to ordinary browser users.
 Codes are not reissued while their historical rows remain; any future retention
 or reuse policy must account for delayed and replayed events.
+## TeamSpeak voice foundation (V1)
+
+TeamSpeak uses the appended `GameType.TeamSpeak3 = 25`; existing values are unchanged.
+It is a voice server, not a game: `SupportsGameFeatures()` excludes it. The repository
+rejects effective agent, file transport, RCON, ban-file sync and game server-list toggles
+on TeamSpeak servers. No TeamSpeak connections are made by the repository API.
+
+The V2 host currently exposes only health and information. Voice contracts live in
+`Abstractions.V1`, the V1 host, `Api.Client.V1` and `Api.Client.Testing`, all on the
+existing NBGV `6.0` release line. Reusable packages target .NET 10 and .NET 11.
+Use `client.Voice.V1` or inject `IVoiceApi`; existing unified-client constructors and
+implementations remain supported. Fakes provide explicit canned read responses, not
+a substitute for collector reconciliation.
+
+### Voice endpoints
+
+All repository routes require the existing `ServiceAccount` role, including the
+public-safe projection; anonymous access and human authorization belong to Portal web.
+Responses use `ApiResponse<T>`. Runtime paths include `/v1.0` (or `/v1`); the OpenAPI
+document strips the version prefix for APIM.
+
+| Method | Path after version prefix | Contract |
+| --- | --- | --- |
+| PUT | `/voice-servers/{serverId}/observations` | `VoiceObservationDto` to `VoiceSnapshotDto` |
+| GET | `/voice-servers/{serverId}/snapshot` | Privileged `VoiceSnapshotDto`, last good tree plus attempt status |
+| GET | `/voice-servers/{serverId}/public-snapshot` | Allowlisted `VoicePublicSnapshotDto` |
+| GET | `/voice-profiles/{voiceIdentityId}` | `VoiceProfileDto`, current nickname and first/last observation |
+| GET | `/voice-profiles/{voiceIdentityId}/sessions` | `VoiceSessionPageDto`, `items` plus `hasMore` |
+| DELETE | `/voice-profiles/{voiceIdentityId}` | Erase identity, sessions and snapshot membership |
+
+Session queries accept UTC `fromUtc`/`toUtc`, `skipEntries >= 0` and
+`takeEntries` from 1 to 100 (default 20). Ordering is descending start time then
+session ID. Windows filter overlapping observed intervals, not estimated activity.
+Unknown/deleted/non-TeamSpeak servers and unknown profiles return 404. Invalid
+observations return 400; equal/older observations return 409 without mutation.
+
+### Collector boundary
+
+`VoiceObservationDto` schema version 1 carries an observed UTC timestamp, status
+(`Complete`, `Partial`, `Unreachable`, `QueryFailed`), channels and members. The
+collector must only mark an observation complete when every channel and the voice
+roster are visible and internally consistent. Separate TeamSpeak query responses are
+not inherently atomic; do not merge mismatched lists and call them complete.
+
+Channel IDs are positive; root parent IDs are `null`. Resolve TeamSpeak's
+`channel_order` predecessor into a nonnegative sibling ordinal. Supply a valid tree
+(maximum depth 32, 1,024 channels, names at most 128 characters) and ordered members
+(at most 2,048). Topics (1,024 characters), descriptions (8,192), kind, default,
+spacer/password flags, capacity, permission powers and codec remain in the privileged
+last-good snapshot for later visibility work. There is no private-channel policy in
+phase one: all channels and nicknames are public.
+
+Voice identity is the exact, case-sensitive TeamSpeak UID, never nickname, clid or
+IP. UIDs are nonempty printable ASCII without spaces, at most 88 characters, and
+uniquely indexed with binary collation. A collector connection key (printable ASCII,
+at most 128 characters) must stay stable for one connection and change on reconnect;
+do not use recyclable clid alone. Query clients are excluded from identities,
+sessions, lists and counts. Members include nickname, channel, ordinal, optional
+country code/name and server/channel groups. Country codes must be two uppercase
+ASCII letters. The repository does not accept or persist member IP addresses:
+resolve country in the collector using the existing guarded geolocation flow, then
+discard the IP from the repository payload. Missing geolocation must not fail an
+otherwise valid roster.
+
+Observations must be no more than 120 seconds old and at most five seconds ahead.
+Each server has one atomically committed revision and a strictly increasing
+last-attempt watermark. Repeated payloads are rejected with 409; after a lost success
+response, read the snapshot instead of inventing a newer timestamp for the same data.
+The transaction-owned voice-data lock serializes identity creation, session changes,
+snapshot replacement and erasure across API instances. UID uniqueness and the
+filtered one-open-session index are enforced by SQL as well.
+
+Only a fresh complete observation replaces the last-good tree or changes sessions.
+Missing members end at their last-confirmed observation, never at the new poll time.
+Boundaries are always inferred. A changed connection key splits a session.
+Incomplete/failed observations preserve the last-good tree and open sessions, record
+a gap, and never imply a disconnect. On recovery, or after more than 120 seconds
+between complete polls, old sessions end with `ObservationGap`; present members start
+new sessions with `startedAfterGap`. Unknown time is not credited as continuous
+presence. No timeout sweeper invents a disconnect while the collector is unavailable.
+
+### Presentation, retention and erasure
+
+Snapshot state is `Online` only after a fresh complete observation; a fresh positive
+unreachable observation is `Offline`; query failure/partial visibility is `Unknown`.
+After 120 seconds, previously observed data is `Stale` (never-observed data remains
+`Unknown`). Privileged reads retain the last-good tree with its actual timestamp.
+Public-safe reads omit channels and members unless `Online`; they never present
+stale occupants or failed queries as a live empty server.
+
+The public projection contains only schema version, server/revision/time/state,
+channel ID/parent/order/name/spacer/password marker, and member channel/order/nickname/
+country. It has no UID, voice identity ID, connection key, IP, groups, topic,
+description, credentials or session history. Portal web must render names as
+untrusted text and use local country-flag assets, not HTML supplied by TeamSpeak.
+Public join addresses must use the voice port, never the query endpoint.
+
+Voice sessions follow the current game-session lifecycle: there is no time-based
+`PlayerSession` pruning policy in this revision. They remain until explicit profile
+erasure, rather than borrowing the seven-day recent-player or chat retention rules.
+Voice identities are independent of game players, so player deletion does not
+silently delete an unrelated voice identity. Voice profile deletion removes its UID
+and nickname, all sessions, and all last-good snapshot memberships transactionally.
+The server watermark remains, preventing old observations from resurrecting erased
+data. A genuinely newer observation of a returning user can create a new identity,
+as with current game-player discovery.
+
+### Activation and dependent work
+
+Do not create/change a server to `TeamSpeak3` until consumers have upgraded the
+abstractions/client packages: older string-enum clients can fail a whole server-list
+page on an unknown name. Known rejection points are the query/RCON factories in
+`portal-servers-integration`, the log-parser factory in `portal-server-agent`, and
+forum game-type mapping in Portal web integrations. They must not receive voice
+servers as game workloads. Web enum-based selectors and permission/view helpers also
+need capability filtering; adding the enum alone is not the consumer upgrade.
+
+The collector needs the new package, complete-visibility checks, stable connection
+keys, paced queries, country lookup and observation submission. Portal web needs its
+own public voice page/integration endpoint, publication switch, public join-address
+projection and elevated profile/history views authorized for Webmaster, Senior Admin
+and **all** Head Admins (not only a TeamSpeak-scoped claim). This repository does not
+grant end-user roles or add live admin actions. Future actions need their own
+authorization and auditing, not a generic command tunnel.
+
+Invision consumes the Portal public endpoint, never TeamSpeak or the repository
+service-account API. Environment work must supply the collector identity, repository
+and geolocation roles, a minimally privileged query account, verified network route,
+query pacing and host-key pin; production owner access does not prove deployed access.
+No infrastructure, server record or credentials are activated by this code change.
+
+Per-server configuration namespace `teamspeak-query` has schema version 1,
+`hostname`, query `port` (default 10022), `virtualServerId`, `username`, `password`,
+`hostKeyFingerprint` (`SHA256:`), `publicHostname` and `voicePort` (default 9987).
+It is server-only, validated through Settings.Contracts.V1. The existing
+GameServerConfigurationSecretProtector externalizes `password` as the versioned
+`teamspeak-query-password` Key Vault secret and resolves it only through the existing
+service-account configuration read flow. No passwords are stored in snapshot JSON.
