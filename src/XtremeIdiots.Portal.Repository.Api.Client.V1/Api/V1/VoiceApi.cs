@@ -33,6 +33,20 @@ public sealed class VoiceApi(ILogger<BaseApi<RepositoryApiClientOptions>> logger
         return (await ExecuteAsync(request, cancellationToken).ConfigureAwait(false)).ToApiResult<VoicePublicSnapshotDto>();
     }
 
+    public async Task<ApiResult<CollectionModel<VoiceProfileSummaryDto>>> GetProfiles(string? filterString = null, int skipEntries = 0,
+        int takeEntries = 20, VoiceProfilesOrder order = VoiceProfilesOrder.LastSeenDesc, CancellationToken cancellationToken = default)
+    {
+        var request = await CreateRequestAsync("v1/voice-profiles", Method.Get, cancellationToken).ConfigureAwait(false);
+        if (!string.IsNullOrWhiteSpace(filterString))
+        {
+            request.AddQueryParameter("filterString", filterString);
+        }
+        request.AddQueryParameter("skipEntries", skipEntries.ToString(CultureInfo.InvariantCulture));
+        request.AddQueryParameter("takeEntries", takeEntries.ToString(CultureInfo.InvariantCulture));
+        request.AddQueryParameter("order", order.ToString());
+        return (await ExecuteAsync(request, cancellationToken).ConfigureAwait(false)).ToApiResult<CollectionModel<VoiceProfileSummaryDto>>();
+    }
+
     public async Task<ApiResult<VoiceProfileDto>> GetProfile(Guid voiceIdentityId, CancellationToken cancellationToken = default)
     {
         var request = await CreateRequestAsync($"v1/voice-profiles/{voiceIdentityId}", Method.Get, cancellationToken).ConfigureAwait(false);

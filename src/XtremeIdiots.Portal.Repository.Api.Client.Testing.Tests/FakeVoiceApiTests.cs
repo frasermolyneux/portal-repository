@@ -44,6 +44,19 @@ public sealed class FakeVoiceApiTests
     }
 
     [Fact]
+    public async Task TiedProfilesPageInSqlServerIdentifierOrder()
+    {
+        var client = new FakeRepositoryApiClient();
+        var time = DateTime.UtcNow;
+        var lowForGuid = Guid.Parse("00000000-0000-0000-0000-000000000002");
+        var lowForSql = Guid.Parse("00000001-0000-0000-0000-000000000001");
+        client.VoiceApi.SetProfile(new VoiceProfileDto { VoiceIdentityId = lowForGuid, LastSeenUtc = time })
+            .SetProfile(new VoiceProfileDto { VoiceIdentityId = lowForSql, LastSeenUtc = time });
+        var page = (await client.Voice.V1.GetProfiles(takeEntries: 1)).Result!.Data!;
+        Assert.Equal(lowForSql, Assert.Single(page.Items!).VoiceIdentityId);
+    }
+
+    [Fact]
     public async Task VoiceReadsUseConfiguredDataPaginationErasureAndReset()
     {
         var client = new FakeRepositoryApiClient();

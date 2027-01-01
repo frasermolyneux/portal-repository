@@ -46,6 +46,16 @@ public sealed class VoiceController(PortalDbContext context, TimeProvider? timeP
     public async Task<IActionResult> GetPublicSnapshot(Guid serverId, CancellationToken cancellationToken) =>
         (await ((IVoiceApi)this).GetPublicSnapshot(serverId, cancellationToken).ConfigureAwait(false)).ToHttpResult();
 
+    [HttpGet("voice-profiles")]
+    [ProducesResponseType<ApiResponse<CollectionModel<VoiceProfileSummaryDto>>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> GetProfiles([FromQuery] string? filterString = null, [FromQuery] int skipEntries = 0,
+        [FromQuery] int takeEntries = 20, [FromQuery] VoiceProfilesOrder order = VoiceProfilesOrder.LastSeenDesc,
+        CancellationToken cancellationToken = default) =>
+        (await ((IVoiceApi)this).GetProfiles(filterString, skipEntries, takeEntries, order, cancellationToken)
+            .ConfigureAwait(false)).ToHttpResult();
+
     [HttpGet("voice-profiles/{voiceIdentityId:guid}")]
     [ProducesResponseType<ApiResponse<VoiceProfileDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -259,6 +269,48 @@ public sealed class VoiceController(PortalDbContext context, TimeProvider? timeP
         }).ToApiResult();
     }
 
+    async Task<ApiResult<CollectionModel<VoiceProfileSummaryDto>>> IVoiceApi.GetProfiles(string? filterString, int skipEntries,
+        int takeEntries, VoiceProfilesOrder order, CancellationToken cancellationToken)
+    {
+        if (skipEntries < 0 || takeEntries is < 1 or > 100 || filterString?.Length > 128 || !Enum.IsDefined(order))
+        {
+            return new ApiResult<CollectionModel<VoiceProfileSummaryDto>>(HttpStatusCode.BadRequest);
+        }
+        var identities = context.VoiceIdentities.AsNoTracking();
+        var totalCount = await identities.CountAsync(cancellationToken).ConfigureAwait(false);
+        var filter = filterString?.Trim();
+        var filteredCount = totalCount;
+        if (!string.IsNullOrEmpty(filter))
+        {
+            identities = identities.Where(i => i.Nickname.Contains(filter) || i.UniqueIdentifier == filter);
+            filteredCount = await identities.CountAsync(cancellationToken).ConfigureAwait(false);
+        }
+        var ordered = order switch
+        {
+            VoiceProfilesOrder.LastSeenAsc => identities.OrderBy(i => i.LastSeenUtc),
+            VoiceProfilesOrder.FirstSeenDesc => identities.OrderByDescending(i => i.FirstSeenUtc),
+            VoiceProfilesOrder.FirstSeenAsc => identities.OrderBy(i => i.FirstSeenUtc),
+            VoiceProfilesOrder.NicknameAsc => identities.OrderBy(i => i.Nickname),
+            VoiceProfilesOrder.NicknameDesc => identities.OrderByDescending(i => i.Nickname),
+            _ => identities.OrderByDescending(i => i.LastSeenUtc)
+        };
+        var rows = await ordered.ThenBy(i => i.VoiceIdentityId).Skip(skipEntries).Take(takeEntries)
+            .Select(i => new VoiceProfileSummaryDto
+            {
+                VoiceIdentityId = i.VoiceIdentityId,
+                Nickname = i.Nickname,
+                FirstSeenUtc = i.FirstSeenUtc,
+                LastSeenUtc = i.LastSeenUtc,
+                CountryCode = i.VoiceSessions.OrderByDescending(s => s.StartUtc).ThenBy(s => s.VoiceSessionId).Select(s => s.CountryCode).FirstOrDefault(),
+                CountryName = i.VoiceSessions.OrderByDescending(s => s.StartUtc).ThenBy(s => s.VoiceSessionId).Select(s => s.CountryName).FirstOrDefault(),
+                SessionCount = i.VoiceSessions.Count
+            }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return new ApiResponse<CollectionModel<VoiceProfileSummaryDto>>(new CollectionModel<VoiceProfileSummaryDto>(rows))
+        {
+            Pagination = new ApiPagination(totalCount, filteredCount, skipEntries, takeEntries)
+        }.ToApiResult();
+    }
+
     async Task<ApiResult<VoiceProfileDto>> IVoiceApi.GetProfile(Guid voiceIdentityId, CancellationToken cancellationToken)
     {
         var identity = await context.VoiceIdentities.AsNoTracking().SingleOrDefaultAsync(
@@ -269,7 +321,8 @@ public sealed class VoiceController(PortalDbContext context, TimeProvider? timeP
                 VoiceIdentityId = identity.VoiceIdentityId,
                 Nickname = identity.Nickname,
                 FirstSeenUtc = identity.FirstSeenUtc,
-                LastSeenUtc = identity.LastSeenUtc
+                LastSeenUtc = identity.LastSeenUtc,
+                UniqueIdentifier = identity.UniqueIdentifier
             }).ToApiResult();
     }
 
