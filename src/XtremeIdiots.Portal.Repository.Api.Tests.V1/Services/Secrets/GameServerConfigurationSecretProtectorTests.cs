@@ -15,7 +15,7 @@ public sealed class GameServerConfigurationSecretProtectorTests
         var store = new InMemoryGameServerSecretStore();
         var protector = new GameServerConfigurationSecretProtector(store);
         var externalized = await protector.ExternalizeSecretsAsync(server, "teamspeak-query",
-            /*lang=json,strict*/
+                                 /*lang=json,strict*/
                                  """{"password":"query-test-password","username":"query-user"}""", CancellationToken.None);
         Assert.DoesNotContain("query-test-password", externalized);
         Assert.Equal("query-test-password", store.Get(server, "teamspeak-query-password"));
@@ -24,7 +24,7 @@ public sealed class GameServerConfigurationSecretProtectorTests
         Assert.Equal("query-test-password", JObject.Parse(resolved)["password"]!.Value<string>());
         await Assert.ThrowsAsync<InvalidGameServerCredentialReferenceException>(() =>
             protector.ResolveSecretsAsync(server, "teamspeak-query",
-                /*lang=json,strict*/
+                                     /*lang=json,strict*/
                                      """{"password":"@Portal.KeyVault(SecretId=ftp-password;Version=testversion)"}""", CancellationToken.None));
     }
 
