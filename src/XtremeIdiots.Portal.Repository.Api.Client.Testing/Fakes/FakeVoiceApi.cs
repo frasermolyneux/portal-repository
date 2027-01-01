@@ -67,9 +67,37 @@ public sealed class FakeVoiceApi : IVoiceApi
         sessions.TryRemove(voiceIdentityId, out _);
         foreach (var (serverId, snapshot) in snapshots)
         {
-            snapshots[serverId] = snapshot with { Members = snapshot.Members.Where(m => m.VoiceIdentityId != voiceIdentityId).ToList() };
+            var erasedMembers = snapshot.Members.Where(m => m.VoiceIdentityId == voiceIdentityId).Select(m => new VoicePublicMemberDto
+            {
+                ChannelId = m.ChannelId,
+                Order = m.Order,
+                Nickname = m.Nickname,
+                CountryCode = m.CountryCode,
+                CountryName = m.CountryName
+            }).ToList();
+            if (erasedMembers.Count == 0)
+            {
+                continue;
+            }
+            snapshots[serverId] = snapshot with
+            {
+                Revision = checked(snapshot.Revision + 1),
+                Members = snapshot.Members.Where(m => m.VoiceIdentityId != voiceIdentityId).ToList()
+            };
+            if (publicSnapshots.TryGetValue(serverId, out var publicSnapshot))
+            {
+                var remaining = publicSnapshot.Members.ToList();
+                foreach (var member in erasedMembers)
+                {
+                    remaining.Remove(member);
+                }
+                publicSnapshots[serverId] = publicSnapshot with
+                {
+                    Revision = snapshots[serverId].Revision,
+                    Members = remaining
+                };
+            }
         }
-        publicSnapshots.Clear();
         return Task.FromResult(new ApiResult(HttpStatusCode.OK, new ApiResponse()));
     }
     private static Task<ApiResult<T>> Get<T>(ConcurrentDictionary<Guid, T> values, Guid id, CancellationToken token)

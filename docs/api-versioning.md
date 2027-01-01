@@ -392,7 +392,9 @@ Only a fresh complete observation replaces the last-good tree or changes session
 Missing members end at their last-confirmed observation, never at the new poll time.
 Boundaries are always inferred. A changed connection key splits a session.
 Incomplete/failed observations preserve the last-good tree and open sessions, record
-a gap, and never imply a disconnect. On recovery, or after more than 120 seconds
+a gap, and never imply a disconnect. Their partial trees and rosters are discarded,
+not subjected to complete-tree consistency checks; timestamp and payload count bounds
+still apply. On recovery, or after more than 120 seconds
 between complete polls, old sessions end with `ObservationGap`; present members start
 new sessions with `startedAfterGap`. Unknown time is not credited as continuous
 presence. No timeout sweeper invents a disconnect while the collector is unavailable.
@@ -449,7 +451,8 @@ No infrastructure, server record or credentials are activated by this code chang
 
 Per-server configuration namespace `teamspeak-query` has schema version 1,
 `hostname`, query `port` (default 10022), `virtualServerId`, `username`, `password`,
-`hostKeyFingerprint` (`SHA256:`), `publicHostname` and `voicePort` (default 9987).
+`hostKeyFingerprint` (`SHA256:` followed by a canonical 43-character unpadded Base64
+SHA-256 digest), `publicHostname` and `voicePort` (default 9987).
 It is server-only, validated through Settings.Contracts.V1. The existing
 GameServerConfigurationSecretProtector externalizes `password` as the versioned
 `teamspeak-query-password` Key Vault secret and resolves it only through the existing

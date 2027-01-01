@@ -72,7 +72,13 @@ public sealed class VoiceControllerTests
         var api = (IVoiceApi)new VoiceController(context, time);
         await api.Observe(server, Observation(time.GetUtcNow().UtcDateTime));
         time.Advance(30);
-        var failed = await api.Observe(server, new VoiceObservationDto { ObservedUtc = time.GetUtcNow().UtcDateTime, Status = status });
+        var failed = await api.Observe(server, new VoiceObservationDto
+        {
+            ObservedUtc = time.GetUtcNow().UtcDateTime,
+            Status = status,
+            Channels = [new VoiceChannelDto { ChannelId = 1, ParentChannelId = 99, Name = "Incomplete tree" }],
+            Members = [Member() with { ChannelId = 99 }]
+        });
         Assert.Equal(HttpStatusCode.OK, failed.StatusCode);
         Assert.Single(failed.Result!.Data!.Members);
         Assert.NotNull(failed.Result.Data.GapSinceUtc);

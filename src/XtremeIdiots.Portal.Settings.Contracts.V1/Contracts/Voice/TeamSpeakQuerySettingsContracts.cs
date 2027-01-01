@@ -33,7 +33,7 @@ public sealed class TeamSpeakQuerySettingsValidator
         }
         if (string.IsNullOrWhiteSpace(document.Hostname) || string.IsNullOrWhiteSpace(document.Username) ||
             string.IsNullOrWhiteSpace(document.Password) || string.IsNullOrWhiteSpace(document.HostKeyFingerprint) ||
-            !document.HostKeyFingerprint.StartsWith("SHA256:", StringComparison.Ordinal))
+            !ValidHostKeyFingerprint(document.HostKeyFingerprint))
         {
             result.Errors.Add("Hostname, username, password and a pinned SHA256 SSH host key fingerprint are required.");
         }
@@ -43,5 +43,18 @@ public sealed class TeamSpeakQuerySettingsValidator
             result.Errors.Add("Valid query and voice ports, a positive virtualServerId and publicHostname are required.");
         }
         return result;
+    }
+
+    private static bool ValidHostKeyFingerprint(string fingerprint)
+    {
+        const string prefix = "SHA256:";
+        if (!fingerprint.StartsWith(prefix, StringComparison.Ordinal) || fingerprint.Length != prefix.Length + 43)
+        {
+            return false;
+        }
+        var encoded = fingerprint[prefix.Length..];
+        Span<byte> digest = stackalloc byte[32];
+        return Convert.TryFromBase64String(encoded + "=", digest, out var written) && written == digest.Length &&
+            Convert.ToBase64String(digest).TrimEnd('=') == encoded;
     }
 }

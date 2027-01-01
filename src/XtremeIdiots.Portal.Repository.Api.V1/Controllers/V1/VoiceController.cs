@@ -121,14 +121,16 @@ public sealed class VoiceController(PortalDbContext context, TimeProvider? timeP
             {
                 var sessions = await context.VoiceSessions.Where(s => s.GameServerId == serverId && s.EndUtc == null)
                     .ToListAsync(cancellationToken).ConfigureAwait(false);
+                var people = observation.Members.Where(m => !m.IsQueryClient).ToList();
+                var uniqueIdentifiers = people.Select(m => m.UniqueIdentifier).ToList();
+                var identities = await context.VoiceIdentities.Where(i => uniqueIdentifiers.Contains(i.UniqueIdentifier))
+                    .ToDictionaryAsync(i => i.UniqueIdentifier, StringComparer.Ordinal, cancellationToken).ConfigureAwait(false);
                 var addedSessions = new List<VoiceSession>();
                 var members = new List<VoiceMemberDto>();
                 var present = new HashSet<Guid>();
-                foreach (var member in observation.Members.Where(m => !m.IsQueryClient))
+                foreach (var member in people)
                 {
-                    var identity = await context.VoiceIdentities.SingleOrDefaultAsync(
-                        i => i.UniqueIdentifier == member.UniqueIdentifier, cancellationToken).ConfigureAwait(false);
-                    if (identity is null)
+                    if (!identities.TryGetValue(member.UniqueIdentifier, out var identity))
                     {
                         identity = new VoiceIdentity
                         {
@@ -139,6 +141,7 @@ public sealed class VoiceController(PortalDbContext context, TimeProvider? timeP
                             LastSeenUtc = observation.ObservedUtc
                         };
                         context.VoiceIdentities.Add(identity);
+                        identities.Add(member.UniqueIdentifier, identity);
                     }
                     // Other servers can deliver an older (but locally current) observation of this identity.
                     if (observation.ObservedUtc >= identity.LastSeenUtc)
@@ -388,6 +391,10 @@ public sealed class VoiceController(PortalDbContext context, TimeProvider? timeP
             observation.Channels.Count > 1024 || observation.Members.Count > 2048)
         {
             return false;
+        }
+        if (observation.Status != VoiceObservationStatus.Complete)
+        {
+            return true;
         }
         if (observation.Channels.Any(c => c is null || c.ChannelId <= 0 || c.Order < 0 ||
             string.IsNullOrWhiteSpace(c.Name) || c.Name.Length > 128 || c.Topic?.Length > 1024 ||

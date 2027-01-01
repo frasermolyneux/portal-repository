@@ -7,6 +7,43 @@ namespace XtremeIdiots.Portal.Repository.Api.Client.Testing.Tests;
 public sealed class FakeVoiceApiTests
 {
     [Fact]
+    public async Task ErasurePreservesUnrelatedPublicSnapshotsAndOnlyRemovesTheKnownProjection()
+    {
+        var client = new FakeRepositoryApiClient();
+        var id = Guid.NewGuid();
+        var server = Guid.NewGuid();
+        var otherServer = Guid.NewGuid();
+        var publicOnlyServer = Guid.NewGuid();
+        var erased = new VoicePublicMemberDto { ChannelId = 1, Order = 1, Nickname = "Voice" };
+        var retained = erased with { Order = 2 };
+        var unrelated = new VoicePublicSnapshotDto { ServerId = otherServer, Revision = 7 };
+        var publicOnly = new VoicePublicSnapshotDto { ServerId = publicOnlyServer, Members = [erased] };
+        client.VoiceApi.SetProfile(new VoiceProfileDto { VoiceIdentityId = id })
+            .SetSnapshot(new VoiceSnapshotDto
+            {
+                ServerId = server,
+                Revision = 1,
+                Members = [new VoiceMemberDto { VoiceIdentityId = id, ChannelId = 1, Order = 1, Nickname = "Voice" },
+                    new VoiceMemberDto { VoiceIdentityId = Guid.NewGuid(), ChannelId = 1, Order = 1, Nickname = "Voice" },
+                    new VoiceMemberDto { VoiceIdentityId = Guid.NewGuid(), ChannelId = 1, Order = 2, Nickname = "Voice" }]
+            })
+            .SetPublicSnapshot(new VoicePublicSnapshotDto { ServerId = server, Revision = 1, Members = [erased, erased, retained] })
+            .SetSnapshot(new VoiceSnapshotDto { ServerId = otherServer, Revision = 7 })
+            .SetPublicSnapshot(unrelated)
+            .SetPublicSnapshot(publicOnly);
+
+        var api = client.Voice.V1;
+        Assert.Equal(HttpStatusCode.OK, (await api.DeleteProfile(id)).StatusCode);
+        var affected = (await api.GetPublicSnapshot(server)).Result!.Data!;
+        Assert.Equal(2, affected.Revision);
+        Assert.Equal(new[] { erased, retained }, affected.Members);
+        Assert.Equal(2, (await api.GetSnapshot(server)).Result!.Data!.Members.Count);
+        Assert.Same(unrelated, (await api.GetPublicSnapshot(otherServer)).Result!.Data);
+        Assert.Same(publicOnly, (await api.GetPublicSnapshot(publicOnlyServer)).Result!.Data);
+        Assert.Equal(7, (await api.GetSnapshot(otherServer)).Result!.Data!.Revision);
+    }
+
+    [Fact]
     public async Task VoiceReadsUseConfiguredDataPaginationErasureAndReset()
     {
         var client = new FakeRepositoryApiClient();

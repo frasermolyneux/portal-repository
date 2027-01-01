@@ -1,5 +1,7 @@
 using System.Net;
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Xunit;
 using XtremeIdiots.Portal.Repository.Abstractions.Interfaces.V1;
 using XtremeIdiots.Portal.Repository.Abstractions.Models.V1.Voice;
@@ -13,6 +15,36 @@ namespace XtremeIdiots.Portal.Repository.Api.Tests.V1.Controllers.V1;
 [Collection("SqlServer")]
 public sealed class VoiceSqlTests
 {
+    [Fact]
+    public Task MaximumRosterUsesOneIdentityReadAndPreservesExistingSessions() =>
+        SqlServerTestDatabase.RunAsync(async connectionString =>
+        {
+            var reads = new IdentityReads();
+            var options = new DbContextOptionsBuilder<PortalDbContext>().UseSqlServer(connectionString).AddInterceptors(reads).Options;
+            await using var context = new PortalDbContext(options);
+            var server = await VoiceControllerTests.Seed(context);
+            var clock = new VoiceControllerTests.Clock();
+            var observation = VoiceControllerTests.Observation(clock.GetUtcNow().UtcDateTime) with
+            {
+                Members = Enumerable.Range(0, 2048).Select(i => VoiceControllerTests.Member() with
+                {
+                    UniqueIdentifier = $"uid-{i}",
+                    ConnectionKey = $"connection-{i}",
+                    Order = i
+                }).ToList()
+            };
+            var api = (IVoiceApi)new VoiceController(context, clock);
+            Assert.Equal(HttpStatusCode.OK, (await api.Observe(server, observation)).StatusCode);
+            reads.Count = 0;
+            clock.Advance(1);
+            var result = await api.Observe(server, observation with { ObservedUtc = clock.GetUtcNow().UtcDateTime });
+            Assert.Equal(HttpStatusCode.OK, result.StatusCode);
+            Assert.Equal(2048, result.Result!.Data!.Members.Count);
+            Assert.Equal(1, reads.Count);
+            Assert.Equal(2048, await context.VoiceIdentities.CountAsync());
+            Assert.Equal(2048, await context.VoiceSessions.CountAsync());
+        });
+
     [Fact]
     public Task ConcurrentServersCreateOneExactUidAndReconnectHonoursOpenSessionIndex() =>
         SqlServerTestDatabase.RunAsync(async connectionString =>
@@ -48,4 +80,18 @@ public sealed class VoiceSqlTests
             Assert.Equal(HttpStatusCode.OK, (await apiA.DeleteProfile(identity.VoiceIdentityId)).StatusCode);
             Assert.DoesNotContain((await apiB.GetSnapshot(serverB)).Result!.Data!.Members, m => m.VoiceIdentityId == identity.VoiceIdentityId);
         });
+
+    private sealed class IdentityReads : DbCommandInterceptor
+    {
+        public int Count { get; set; }
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+            CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("FROM [VoiceIdentities]", StringComparison.Ordinal))
+            {
+                Count++;
+            }
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
 }
