@@ -11,8 +11,10 @@ public interface IVoiceApi
     /// <summary>Searches voice identities. <paramref name="filterString"/> matches part of a nickname or a whole unique identifier.</summary>
     Task<ApiResult<CollectionModel<VoiceProfileSummaryDto>>> GetProfiles(string? filterString = null, int skipEntries = 0,
         int takeEntries = 20, VoiceProfilesOrder order = VoiceProfilesOrder.LastSeenDesc, CancellationToken cancellationToken = default);
-    Task<ApiResult> PutIcon(Guid serverId, long iconId, VoiceIconDto icon, CancellationToken cancellationToken = default);
-    Task<ApiResult<VoiceIconDto>> GetIcon(Guid serverId, long iconId, CancellationToken cancellationToken = default);
+    Task<ApiResult> PutIcon(Guid serverId, long iconId, VoiceIconDto icon, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Upgrade the Repository API client to store channel icons.");
+    Task<ApiResult<VoiceIconDto>> GetIcon(Guid serverId, long iconId, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Upgrade the Repository API client to read channel icons.");
     Task<ApiResult<VoiceProfileDto>> GetProfile(Guid voiceIdentityId, CancellationToken cancellationToken = default);
     Task<ApiResult<VoiceSessionPageDto>> GetSessions(Guid voiceIdentityId, DateTime? fromUtc = null, DateTime? toUtc = null,
         int skipEntries = 0, int takeEntries = 20, CancellationToken cancellationToken = default);

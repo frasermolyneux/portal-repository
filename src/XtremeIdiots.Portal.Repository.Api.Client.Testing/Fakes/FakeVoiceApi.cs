@@ -87,7 +87,19 @@ public sealed class FakeVoiceApi : IVoiceApi
     public Task<ApiResult> PutIcon(Guid serverId, long iconId, VoiceIconDto icon, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        icons[(serverId, iconId)] = icon;
+        // Like the service, the stored type comes from the bytes rather than the request.
+        var contentType = icon.Content switch
+        {
+            [0x89, 0x50, 0x4E, 0x47, ..] => "image/png",
+            [0x47, 0x49, 0x46, 0x38, ..] => "image/gif",
+            [0xFF, 0xD8, 0xFF, ..] => "image/jpeg",
+            _ => null
+        };
+        if (contentType is null)
+        {
+            return Task.FromResult(new ApiResult(HttpStatusCode.BadRequest));
+        }
+        icons[(serverId, iconId)] = icon with { ContentType = contentType };
         return Task.FromResult(new ApiResult(HttpStatusCode.OK, new ApiResponse()));
     }
     public Task<ApiResult<VoiceIconDto>> GetIcon(Guid serverId, long iconId, CancellationToken cancellationToken = default)
