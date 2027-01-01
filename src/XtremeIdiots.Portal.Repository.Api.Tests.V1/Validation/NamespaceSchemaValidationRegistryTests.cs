@@ -9,6 +9,16 @@ namespace XtremeIdiots.Portal.Repository.Api.Tests.V1.Validation;
 public sealed class NamespaceSchemaValidationRegistryTests
 {
     [Theory]
+    [InlineData("teamspeak-query ")]
+    [InlineData(" teamspeak-query")]
+    [InlineData("teamspeak-query\t")]
+    public void PaddedNamespacesCannotBypassKnownSchemaValidation(string settingsNamespace)
+    {
+        Assert.False(NamespaceSchemaValidationRegistry.TryValidate(settingsNamespace, "{}"));
+        Assert.False(NamespaceSchemaValidationRegistry.TryValidate(settingsNamespace, "{}", serverOverride: true));
+    }
+
+    [Theory]
     [InlineData(VpnProtectionSettingsConstants.Namespace, "{")]
     [InlineData(SiegeModeSettingsConstants.Namespace, "{")]
     [InlineData(WelcomeRulesSettingsConstants.Namespace, "{")]

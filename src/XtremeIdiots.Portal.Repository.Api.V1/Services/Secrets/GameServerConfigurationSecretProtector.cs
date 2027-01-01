@@ -2,6 +2,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 using XtremeIdiots.Portal.Settings.Contracts.V1.Contracts.FileTransport;
+using XtremeIdiots.Portal.Settings.Contracts.V1.Contracts.Voice;
 
 namespace XtremeIdiots.Portal.Repository.Api.V1.Services.Secrets;
 
@@ -15,6 +16,10 @@ internal sealed class GameServerConfigurationSecretProtector(
     private static readonly IReadOnlyDictionary<string, SecretField[]> SecretFields =
         new Dictionary<string, SecretField[]>(StringComparer.OrdinalIgnoreCase)
         {
+            [TeamSpeakQuerySettingsConstants.Namespace] =
+            [
+                new("password", "teamspeak-query-password")
+            ],
             [FtpSettingsConstants.Namespace] =
             [
                 new("password", "ftp-password")

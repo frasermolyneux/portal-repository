@@ -477,6 +477,13 @@ public class GameServersController : ControllerBase, IGameServersApi
 
     private static string? ValidateToggleDependencies(GameServer entity)
     {
+        if (entity.GameType == (int)GameType.TeamSpeak3 &&
+            (entity.AgentEnabled || entity.FileTransportEnabled || entity.FtpEnabled || entity.RconEnabled ||
+             entity.BanFileSyncEnabled || entity.ServerListEnabled))
+        {
+            return "TeamSpeak servers do not support game agent, file transport, RCON, ban sync or game server-list features.";
+        }
+
         if (entity.AgentEnabled && !IsFileTransportEnabled(entity))
         {
             return "AgentEnabled requires FileTransportEnabled to be true.";

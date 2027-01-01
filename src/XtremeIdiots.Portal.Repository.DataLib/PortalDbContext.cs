@@ -125,6 +125,12 @@ public partial class PortalDbContext : DbContext
 
     public virtual DbSet<UserProfileLifecycleOperation> UserProfileLifecycleOperations { get; set; }
 
+    public virtual DbSet<VoiceIdentity> VoiceIdentities { get; set; }
+
+    public virtual DbSet<VoiceServerSnapshot> VoiceServerSnapshots { get; set; }
+
+    public virtual DbSet<VoiceSession> VoiceSessions { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<AdminAction>(entity =>
@@ -786,6 +792,37 @@ public partial class PortalDbContext : DbContext
         modelBuilder.Entity<UserProfileLifecycleOperation>(entity =>
         {
             entity.Property(e => e.OperationId).ValueGeneratedNever();
+        });
+
+        modelBuilder.Entity<VoiceIdentity>(entity =>
+        {
+            entity.Property(e => e.VoiceIdentityId).ValueGeneratedNever();
+        });
+
+        modelBuilder.Entity<VoiceServerSnapshot>(entity =>
+        {
+            entity.Property(e => e.GameServerId).ValueGeneratedNever();
+
+            entity.HasOne(d => d.GameServer).WithOne(p => p.VoiceServerSnapshot)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_VoiceServerSnapshots_Server");
+        });
+
+        modelBuilder.Entity<VoiceSession>(entity =>
+        {
+            entity.HasIndex(e => new { e.VoiceIdentityId, e.GameServerId }, "UX_VoiceSessions_Open")
+                .IsUnique()
+                .HasFilter("[EndUtc] IS NULL");
+
+            entity.Property(e => e.VoiceSessionId).ValueGeneratedNever();
+
+            entity.HasOne(d => d.GameServer).WithMany(p => p.VoiceSessions)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_VoiceSessions_Server");
+
+            entity.HasOne(d => d.VoiceIdentity).WithMany(p => p.VoiceSessions)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_VoiceSessions_Identity");
         });
 
         OnModelCreatingPartial(modelBuilder);

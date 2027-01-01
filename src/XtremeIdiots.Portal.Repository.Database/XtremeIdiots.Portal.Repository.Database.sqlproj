@@ -32,6 +32,9 @@
       <QuotedIdentifier>On</QuotedIdentifier>
     </Build>
     <Build Include="dbo\Tables\AutomationActionStates.sql" />
+    <Build Include="dbo\Tables\VoiceIdentities.sql" />
+    <Build Include="dbo\Tables\VoiceSessions.sql" />
+    <Build Include="dbo\Tables\VoiceServerSnapshots.sql" />
     <Build Include="dbo\Tables\RuleChatEvaluations.sql" />
     <Build Include="dbo\Tables\SiegeSessions.sql" />
     <Build Include="dbo\Tables\SiegeSessionEvents.sql" />

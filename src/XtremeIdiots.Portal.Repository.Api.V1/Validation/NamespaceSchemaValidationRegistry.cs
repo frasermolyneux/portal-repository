@@ -16,6 +16,7 @@ using XtremeIdiots.Portal.Settings.Contracts.V1.Contracts.Shared;
 using XtremeIdiots.Portal.Settings.Contracts.V1.Contracts.SiegeMode;
 using XtremeIdiots.Portal.Settings.Contracts.V1.Contracts.VpnProtection;
 using XtremeIdiots.Portal.Settings.Contracts.V1.Contracts.WelcomeMessages;
+using XtremeIdiots.Portal.Settings.Contracts.V1.Contracts.Voice;
 
 namespace XtremeIdiots.Portal.Repository.Api.V1.Validation;
 
@@ -33,6 +34,8 @@ internal static class NamespaceSchemaValidationRegistry
     private static readonly IReadOnlyDictionary<string, Func<string, SettingsValidationResult>> Validators =
         new Dictionary<string, Func<string, SettingsValidationResult>>(StringComparer.OrdinalIgnoreCase)
         {
+            [TeamSpeakQuerySettingsConstants.Namespace] = configuration =>
+                new TeamSpeakQuerySettingsValidator().Validate(Deserialize<TeamSpeakQuerySettingsDocument>(configuration)),
             [AgentSettingsConstants.Namespace] = configuration =>
                 new AgentSettingsValidator().Validate(Deserialize<AgentSettingsDocument>(configuration)),
             [FtpSettingsConstants.Namespace] = configuration =>
@@ -73,6 +76,10 @@ internal static class NamespaceSchemaValidationRegistry
 
     public static bool TryValidate(string ns, string configuration, bool serverOverride = false)
     {
+        if (string.IsNullOrWhiteSpace(ns) || !string.Equals(ns, ns.Trim(), StringComparison.Ordinal))
+        {
+            return false;
+        }
         var normalizedNamespace = NormalizeNamespace(ns);
 
         try

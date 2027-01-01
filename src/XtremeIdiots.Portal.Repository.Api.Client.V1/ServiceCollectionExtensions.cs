@@ -96,6 +96,7 @@ namespace XtremeIdiots.Portal.Repository.Api.Client.V1
             serviceCollection.AddTypedApiClient<IMapAnalyticsApi, MapAnalyticsApi, RepositoryApiClientOptions, RepositoryApiOptionsBuilder>(perClient);
             serviceCollection.AddTypedApiClient<IPlayerAnalyticsV2Api, PlayerAnalyticsV2Api, RepositoryApiClientOptions, RepositoryApiOptionsBuilder>(perClient);
             serviceCollection.AddTypedApiClient<IPlaytimeApi, PlaytimeApi, RepositoryApiClientOptions, RepositoryApiOptionsBuilder>(perClient);
+            serviceCollection.AddTypedApiClient<IVoiceApi, VoiceApi, RepositoryApiClientOptions, RepositoryApiOptionsBuilder>(perClient);
             serviceCollection.AddTypedApiClient<ISiegeModeApi, SiegeModeApi, RepositoryApiClientOptions, RepositoryApiOptionsBuilder>(perClient);
             serviceCollection.AddTypedApiClient<IRuleExecutionsApi, RuleExecutionsApi, RepositoryApiClientOptions, RepositoryApiOptionsBuilder>(perClient);
             serviceCollection.AddTypedApiClient<IRuleConnectionBindingsApi, RuleConnectionBindingsApi, RepositoryApiClientOptions, RepositoryApiOptionsBuilder>(perClient);
@@ -143,6 +144,7 @@ namespace XtremeIdiots.Portal.Repository.Api.Client.V1
             serviceCollection.AddScoped<IVersionedMapAnalyticsApi, VersionedMapAnalyticsApi>();
             serviceCollection.AddScoped<IVersionedPlayerAnalyticsV2Api, VersionedPlayerAnalyticsV2Api>();
             serviceCollection.AddScoped<IVersionedPlaytimeApi, VersionedPlaytimeApi>();
+            serviceCollection.AddScoped<IVersionedVoiceApi, VersionedVoiceApi>();
             serviceCollection.AddScoped<IVersionedSiegeModeApi, VersionedSiegeModeApi>();
             serviceCollection.AddScoped<IVersionedRuleExecutionsApi, VersionedRuleExecutionsApi>();
             serviceCollection.AddScoped<IVersionedRuleConnectionBindingsApi, VersionedRuleConnectionBindingsApi>();

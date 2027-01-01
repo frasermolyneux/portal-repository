@@ -6,6 +6,14 @@ public partial class PortalDbContext
 {
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
+        if (Database.IsSqlServer())
+        {
+            modelBuilder.Entity<VoiceIdentity>().Property(identity => identity.UniqueIdentifier)
+                .UseCollation("Latin1_General_100_BIN2");
+            modelBuilder.Entity<VoiceSession>().Property(session => session.ConnectionKey)
+                .UseCollation("Latin1_General_100_BIN2");
+        }
+
         // Filtered unique indexes allow one active code per profile, but historical rows are retained.
         // The reverse-engineered one-to-one relationship cannot represent that cardinality correctly.
         modelBuilder.Entity<UserProfile>().Ignore(u => u.ConnectedPlayerActivationCode);
