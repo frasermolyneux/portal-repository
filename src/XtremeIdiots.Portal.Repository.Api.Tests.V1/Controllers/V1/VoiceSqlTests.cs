@@ -35,6 +35,26 @@ public sealed class VoiceSqlTests
                 Assert.Equal(1, row.SessionCount);
             }
             Assert.Single((await api.GetProfiles(VoiceControllerTests.Member().UniqueIdentifier)).Result!.Data!.Items!);
+
+            // A second session with the same start: the country pair must come from one session.
+            var first = await context.VoiceSessions.SingleAsync();
+            context.VoiceSessions.Add(new VoiceSession
+            {
+                VoiceSessionId = Guid.NewGuid(),
+                VoiceIdentityId = first.VoiceIdentityId,
+                GameServerId = first.GameServerId,
+                ConnectionKey = "second",
+                StartUtc = first.StartUtc,
+                LastConfirmedUtc = first.LastConfirmedUtc,
+                EndUtc = first.LastConfirmedUtc,
+                EndReason = (byte)VoiceSessionEndReason.MissingFromCompleteObservation,
+                CountryCode = "DE",
+                CountryName = "Germany"
+            });
+            await context.SaveChangesAsync();
+            var tied = Assert.Single((await api.GetProfiles()).Result!.Data!.Items!);
+            var latest = (await api.GetSessions(first.VoiceIdentityId, takeEntries: 1)).Result!.Data!.Items[0];
+            Assert.Equal((latest.CountryCode, latest.CountryName), (tied.CountryCode, tied.CountryName));
         });
 
     [Fact]

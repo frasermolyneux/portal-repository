@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Data.SqlTypes;
 using System.Net;
 using MX.Api.Abstractions;
 using XtremeIdiots.Portal.Repository.Abstractions.Interfaces.V1;
@@ -57,10 +58,11 @@ public sealed class FakeVoiceApi : IVoiceApi
             VoiceProfilesOrder.NicknameDesc => matches.OrderByDescending(p => p.Nickname, StringComparer.OrdinalIgnoreCase),
             _ => matches.OrderByDescending(p => p.LastSeenUtc)
         };
-        var rows = ordered.ThenBy(p => p.VoiceIdentityId).Skip(skipEntries).Take(takeEntries).Select(p =>
+        // SQL Server orders uniqueidentifier differently from Guid, so tie-break the same way as the API.
+        var rows = ordered.ThenBy(p => new SqlGuid(p.VoiceIdentityId)).Skip(skipEntries).Take(takeEntries).Select(p =>
         {
             var history = sessions.GetValueOrDefault(p.VoiceIdentityId) ?? [];
-            var latest = history.OrderByDescending(s => s.StartUtc).FirstOrDefault();
+            var latest = history.OrderByDescending(s => s.StartUtc).ThenBy(s => new SqlGuid(s.VoiceSessionId)).FirstOrDefault();
             return new VoiceProfileSummaryDto
             {
                 VoiceIdentityId = p.VoiceIdentityId,

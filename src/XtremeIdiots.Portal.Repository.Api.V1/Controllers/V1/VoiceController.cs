@@ -301,8 +301,8 @@ public sealed class VoiceController(PortalDbContext context, TimeProvider? timeP
                 Nickname = i.Nickname,
                 FirstSeenUtc = i.FirstSeenUtc,
                 LastSeenUtc = i.LastSeenUtc,
-                CountryCode = i.VoiceSessions.OrderByDescending(s => s.StartUtc).Select(s => s.CountryCode).FirstOrDefault(),
-                CountryName = i.VoiceSessions.OrderByDescending(s => s.StartUtc).Select(s => s.CountryName).FirstOrDefault(),
+                CountryCode = i.VoiceSessions.OrderByDescending(s => s.StartUtc).ThenBy(s => s.VoiceSessionId).Select(s => s.CountryCode).FirstOrDefault(),
+                CountryName = i.VoiceSessions.OrderByDescending(s => s.StartUtc).ThenBy(s => s.VoiceSessionId).Select(s => s.CountryName).FirstOrDefault(),
                 SessionCount = i.VoiceSessions.Count
             }).ToListAsync(cancellationToken).ConfigureAwait(false);
         return new ApiResponse<CollectionModel<VoiceProfileSummaryDto>>(new CollectionModel<VoiceProfileSummaryDto>(rows))
