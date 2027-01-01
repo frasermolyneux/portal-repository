@@ -58,10 +58,15 @@ public sealed class VoiceIconTests
             Content = [1]
         }));
         await context.SaveChangesAsync();
-        var api = (IVoiceApi)new VoiceController(context);
+        var time = new VoiceControllerTests.Clock();
+        var api = (IVoiceApi)new VoiceController(context, time);
+        await api.Observe(server, VoiceControllerTests.Observation(time.GetUtcNow().UtcDateTime) with
+        {
+            Channels = [new VoiceChannelDto { ChannelId = 1, Name = "Lobby", IconId = 7 }]
+        });
 
         Assert.Equal(HttpStatusCode.OK, (await api.PutIcon(server, PngId, new VoiceIconDto { Content = Png })).StatusCode);
-        Assert.Equal(PngId, (await context.VoiceIcons.SingleAsync()).IconId);
+        Assert.Equal([7, PngId], await context.VoiceIcons.Select(i => i.IconId).OrderBy(id => id).ToListAsync());
     }
 
     [Theory]

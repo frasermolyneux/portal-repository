@@ -232,8 +232,9 @@ public sealed class VoiceController(PortalDbContext context, TimeProvider? timeP
                 });
             }
             await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            // Read before committing: a retry after commit would reject the observation as stale.
             var projected = await WithStoredIcons(Project(snapshot, clock.GetUtcNow().UtcDateTime), cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return new ApiResponse<VoiceSnapshotDto>(projected).ToApiResult();
         }).ConfigureAwait(false);
     }
@@ -272,9 +273,8 @@ public sealed class VoiceController(PortalDbContext context, TimeProvider? timeP
                     return new ApiResult(HttpStatusCode.Conflict, new ApiResponse(new ApiError("VOICE_ICON_LIMIT",
                         "The voice server already has the maximum number of icons in use.")));
                 }
-                context.VoiceIcons.RemoveRange(await context.VoiceIcons
-                    .Where(i => i.GameServerId == serverId && unused.Contains(i.IconId))
-                    .ToListAsync(cancellationToken).ConfigureAwait(false));
+                // Key-only stubs avoid reading the image bytes of the rows being deleted.
+                context.VoiceIcons.RemoveRange(unused.Select(id => new VoiceIcon { GameServerId = serverId, IconId = id }));
             }
             context.VoiceIcons.Add(new VoiceIcon
             {
