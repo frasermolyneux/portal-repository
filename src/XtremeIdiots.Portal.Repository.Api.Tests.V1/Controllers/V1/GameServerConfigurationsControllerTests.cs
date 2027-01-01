@@ -8,12 +8,47 @@ using XtremeIdiots.Portal.Repository.DataLib;
 using XtremeIdiots.Portal.Repository.Api.V1.Services;
 using XtremeIdiots.Portal.Repository.Api.V1.Services.Caching;
 using XtremeIdiots.Portal.Repository.Api.V1.Services.Secrets;
+using XtremeIdiots.Portal.Settings.Contracts.V1.Contracts.Voice;
 using XtremeIdiots.Portal.RepositoryWebApi.Controllers.V1;
 
 namespace XtremeIdiots.Portal.Repository.Api.Tests.V1.Controllers.V1;
 
 public class GameServerConfigurationsControllerTests
 {
+    [Theory]
+    [InlineData("teamspeak-query ")]
+    [InlineData(" teamspeak-query")]
+    [InlineData("teamspeak-query\t")]
+    public async Task PaddedQueryNamespaceCannotPersistPlaintextOrModifyCanonicalCredentials(string configurationNamespace)
+    {
+        using var context = DbContextHelper.CreateInMemoryContext();
+        var server = CreateTestGameServer();
+        server.GameType = (int)GameType.TeamSpeak3;
+        context.GameServers.Add(server);
+        await context.SaveChangesAsync();
+        var store = new InMemoryGameServerSecretStore();
+        var api = (IGameServerConfigurationsApi)CreateController(context, store);
+        var document = new TeamSpeakQuerySettingsDocument
+        {
+            Hostname = "query.example.test",
+            Username = "query-user",
+            Password = "original-query-password",
+            HostKeyFingerprint = "SHA256:" + Convert.ToBase64String(new byte[32]).TrimEnd('='),
+            PublicHostname = "voice.example.test",
+            VirtualServerId = 1
+        };
+        Assert.Equal(HttpStatusCode.OK, (await api.UpsertConfiguration(server.GameServerId, "teamspeak-query",
+            new UpsertConfigurationDto { Configuration = System.Text.Json.JsonSerializer.Serialize(document) })).StatusCode);
+        var original = Assert.Single(context.GameServerConfigurations).Configuration;
+        document.Password = "replacement-query-password";
+        var result = await api.UpsertConfiguration(server.GameServerId, configurationNamespace,
+            new UpsertConfigurationDto { Configuration = System.Text.Json.JsonSerializer.Serialize(document) });
+        Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
+        Assert.Equal(original, Assert.Single(context.GameServerConfigurations).Configuration);
+        Assert.DoesNotContain("replacement-query-password", original);
+        Assert.Equal("original-query-password", store.Get(server.GameServerId, "teamspeak-query-password"));
+    }
+
     [Theory]
     [InlineData("siegeMode", /*lang=json,strict*/ """{"schemaVersion":1,"featureId":"siege-mode","enabledOverride":"Inherit","inheritGlobalRules":true,"rules":[],"ruleOverrides":[],"durationMinutesOverride":60}""")]
     [InlineData("SIEGEMODE", /*lang=json,strict*/ """{"schemaVersion":1,"featureId":"siege-mode","enabledOverride":"Disabled","inheritGlobalRules":false,"rules":[],"ruleOverrides":[]}""")]

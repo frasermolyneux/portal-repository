@@ -41,6 +41,7 @@ namespace XtremeIdiots.Portal.Repository.Api.Client.V1
         IVersionedMapAnalyticsApi MapAnalytics { get; }
         IVersionedPlayerAnalyticsV2Api PlayerAnalyticsV2 { get; }
         IVersionedPlaytimeApi Playtime => throw new NotSupportedException("This client implementation does not provide playtime.");
+        IVersionedVoiceApi Voice => throw new NotSupportedException("This client implementation does not provide voice.");
         IVersionedSiegeModeApi SiegeMode => throw new NotSupportedException("This client implementation does not provide Siege Mode.");
         IVersionedRuleExecutionsApi RuleExecutions => throw new NotSupportedException("This client implementation does not provide rules execution.");
         IVersionedRuleConnectionBindingsApi RuleConnectionBindings => throw new NotSupportedException("This client implementation does not provide rule connection bindings.");

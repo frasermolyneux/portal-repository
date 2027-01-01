@@ -16,6 +16,25 @@ namespace XtremeIdiots.Portal.Repository.Api.Tests.V1.Controllers.V1;
 
 public class GameServersControllerTests
 {
+    [Fact]
+    public async Task TeamSpeakServerRejectsGameFeatureToggles()
+    {
+        using var context = DbContextHelper.CreateInMemoryContext();
+        var api = (IGameServersApi)CreateController(context);
+        var dto = new CreateGameServerDto("Voice", GameType.TeamSpeak3, "localhost", 9987);
+        Assert.Equal(HttpStatusCode.Created, (await api.CreateGameServer(dto)).StatusCode);
+        foreach (var invalid in new[]
+        {
+            dto with { ServerListEnabled = true }, dto with { RconEnabled = true },
+            dto with { FileTransportEnabled = true },
+            dto with { AgentEnabled = true }, dto with { BanFileSyncEnabled = true }
+        })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await api.CreateGameServer(invalid)).StatusCode);
+        }
+        Assert.Single(context.GameServers);
+    }
+
     private GameServersController CreateController(PortalDbContext context)
     {
         var readService = new GameServerReadService(context);

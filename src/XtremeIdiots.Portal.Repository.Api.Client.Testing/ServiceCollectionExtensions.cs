@@ -62,6 +62,7 @@ public static class ServiceCollectionExtensions
         services.RemoveAll<IVersionedMapAnalyticsApi>();
         services.RemoveAll<IVersionedPlayerAnalyticsV2Api>();
         services.RemoveAll<IVersionedPlaytimeApi>();
+        services.RemoveAll<IVersionedVoiceApi>();
 
         // Remove all actual API implementations
         services.RemoveAll<IAdminActionsApi>();
@@ -100,9 +101,12 @@ public static class ServiceCollectionExtensions
         services.RemoveAll<IMapAnalyticsApi>();
         services.RemoveAll<IPlayerAnalyticsV2Api>();
         services.RemoveAll<IPlaytimeApi>();
+        services.RemoveAll<IVoiceApi>();
 
         // Register fakes as singletons
         services.AddSingleton<IRepositoryApiClient>(fakeClient);
+        services.AddSingleton(fakeClient.Voice);
+        services.AddSingleton<IVoiceApi>(fakeClient.VoiceApi);
 
         services.AddSingleton(fakeClient.AdminActions);
         services.AddSingleton(fakeClient.BanFileMonitors);

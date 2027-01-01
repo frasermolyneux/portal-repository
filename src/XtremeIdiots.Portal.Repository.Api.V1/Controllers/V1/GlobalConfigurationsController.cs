@@ -123,7 +123,8 @@ public class GlobalConfigurationsController : ControllerBase, IGlobalConfigurati
         ns = NamespaceSchemaValidationRegistry.NormalizeNamespace(ns);
 
         if (string.Equals(ns, FtpSettingsConstants.Namespace, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(ns, SftpSettingsConstants.Namespace, StringComparison.OrdinalIgnoreCase))
+            || string.Equals(ns, SftpSettingsConstants.Namespace, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(ns, Settings.Contracts.V1.Contracts.Voice.TeamSpeakQuerySettingsConstants.Namespace, StringComparison.OrdinalIgnoreCase))
         {
             return new ApiResult(HttpStatusCode.BadRequest);
         }

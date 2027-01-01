@@ -44,6 +44,7 @@ public class ServiceCollectionExtensionsTests
         Assert.NotNull(provider.GetRequiredService<IVersionedMapAnalyticsApi>());
         Assert.NotNull(provider.GetRequiredService<IVersionedPlayerAnalyticsV2Api>());
         Assert.NotNull(provider.GetRequiredService<IVersionedPlaytimeApi>());
+        Assert.NotNull(provider.GetRequiredService<IVersionedVoiceApi>());
     }
 
     [Fact]
@@ -69,6 +70,7 @@ public class ServiceCollectionExtensionsTests
         Assert.NotNull(provider.GetRequiredService<IMapAnalyticsApi>());
         Assert.NotNull(provider.GetRequiredService<IPlayerAnalyticsV2Api>());
         Assert.NotNull(provider.GetRequiredService<IPlaytimeApi>());
+        Assert.NotNull(provider.GetRequiredService<IVoiceApi>());
     }
 
     [Fact]
