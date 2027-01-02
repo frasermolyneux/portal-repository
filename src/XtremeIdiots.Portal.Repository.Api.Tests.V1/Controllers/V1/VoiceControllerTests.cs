@@ -222,7 +222,7 @@ public sealed class VoiceControllerTests
         using var json = JsonDocument.Parse(JsonSerializer.Serialize(data));
         Assert.Equal(new[] { "ChannelId", "Order", "Nickname", "CountryCode", "CountryName" },
             json.RootElement.GetProperty("Members")[0].EnumerateObject().Select(p => p.Name));
-        Assert.Equal(new[] { "ChannelId", "ParentChannelId", "Order", "Name", "IsSpacer", "PasswordProtected" },
+        Assert.Equal(new[] { "ChannelId", "ParentChannelId", "Order", "Name", "IsSpacer", "PasswordProtected", "IconId" },
             json.RootElement.GetProperty("Channels")[0].EnumerateObject().Select(p => p.Name));
         Assert.Equal("GB", data.Members.Single().CountryCode);
         Assert.Single(await context.VoiceIdentities.ToListAsync());

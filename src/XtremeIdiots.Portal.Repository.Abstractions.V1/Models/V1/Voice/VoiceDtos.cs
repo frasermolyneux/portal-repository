@@ -53,6 +53,16 @@ public sealed record VoiceChannelDto
     public int? NeededSubscribePower { get; init; }
     public int? NeededTalkPower { get; init; }
     public int? Codec { get; init; }
+    /// <summary>Custom icon ID (the CRC32 of the image). On reads it is present only when the image is stored.</summary>
+    public long? IconId { get; init; }
+}
+
+/// <summary>A PNG, JPEG or GIF channel icon of at most 64 KiB and 128x128 pixels.</summary>
+public sealed record VoiceIconDto
+{
+    /// <summary>Set by the repository from the image signature; ignored on upload.</summary>
+    public string ContentType { get; init; } = "";
+    public byte[] Content { get; init; } = [];
 }
 
 public sealed record VoiceMemberDto
@@ -79,6 +89,8 @@ public sealed record VoiceSnapshotDto
     public VoiceSnapshotState State { get; init; }
     public IReadOnlyList<VoiceChannelDto> Channels { get; init; } = [];
     public IReadOnlyList<VoiceMemberDto> Members { get; init; } = [];
+    /// <summary>Observed icon IDs with no stored image. Populated only on the observation response.</summary>
+    public IReadOnlyList<long> MissingIconIds { get; init; } = [];
 }
 
 public sealed record VoicePublicChannelDto
@@ -89,6 +101,8 @@ public sealed record VoicePublicChannelDto
     public string Name { get; init; } = "";
     public bool IsSpacer { get; init; }
     public bool PasswordProtected { get; init; }
+    /// <summary>Present only when the image can be read with <c>GetIcon</c>.</summary>
+    public long? IconId { get; init; }
 }
 
 public sealed record VoicePublicMemberDto
