@@ -49,10 +49,14 @@ public sealed class FakeVoiceApiTests
         var api = new FakeRepositoryApiClient().Voice.V1;
         var server = Guid.NewGuid();
 
-        await api.PutIcon(server, 1, new VoiceIconDto { Content = [0x47, 0x49, 0x46, 0x38], ContentType = "text/html" });
+        // A 1x1 GIF header and its CRC32.
+        const long iconId = 3206790928;
+        byte[] gif = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 0, 1, 0];
 
-        Assert.Equal("image/gif", (await api.GetIcon(server, 1)).Result!.Data!.ContentType);
-        Assert.Equal(HttpStatusCode.BadRequest, (await api.PutIcon(server, 2, new VoiceIconDto { Content = [1] })).StatusCode);
+        await api.PutIcon(server, iconId, new VoiceIconDto { Content = gif, ContentType = "text/html" });
+
+        Assert.Equal("image/gif", (await api.GetIcon(server, iconId)).Result!.Data!.ContentType);
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.PutIcon(server, 1, new VoiceIconDto { Content = gif })).StatusCode);
     }
 
     [Fact]

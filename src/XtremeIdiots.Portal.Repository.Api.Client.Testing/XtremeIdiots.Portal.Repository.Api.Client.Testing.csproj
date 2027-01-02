@@ -29,6 +29,11 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<!-- One set of icon rules for the service and the fake. -->
+		<Compile Include="..\XtremeIdiots.Portal.Repository.Api.V1\Services\VoiceIconImage.cs" Link="Fakes\VoiceIconImage.cs" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<None Include="README.md" Pack="true" PackagePath="\" />
 	</ItemGroup>
 

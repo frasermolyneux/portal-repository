@@ -4,6 +4,7 @@ using System.Net;
 using MX.Api.Abstractions;
 using XtremeIdiots.Portal.Repository.Abstractions.Interfaces.V1;
 using XtremeIdiots.Portal.Repository.Abstractions.Models.V1.Voice;
+using XtremeIdiots.Portal.Repository.Api.V1.Services;
 
 namespace XtremeIdiots.Portal.Repository.Api.Client.Testing.Fakes;
 
@@ -87,15 +88,8 @@ public sealed class FakeVoiceApi : IVoiceApi
     public Task<ApiResult> PutIcon(Guid serverId, long iconId, VoiceIconDto icon, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        // Like the service, the stored type comes from the bytes rather than the request.
-        var contentType = icon.Content switch
-        {
-            [0x89, 0x50, 0x4E, 0x47, ..] => "image/png",
-            [0x47, 0x49, 0x46, 0x38, ..] => "image/gif",
-            [0xFF, 0xD8, 0xFF, ..] => "image/jpeg",
-            _ => null
-        };
-        if (contentType is null)
+        // The service's own rules: the stored type comes from the bytes rather than the request.
+        if (!VoiceIconImage.TryValidate(iconId, icon.Content, out var contentType))
         {
             return Task.FromResult(new ApiResult(HttpStatusCode.BadRequest));
         }
