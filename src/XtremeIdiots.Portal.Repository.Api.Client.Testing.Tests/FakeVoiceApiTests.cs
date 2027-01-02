@@ -44,6 +44,22 @@ public sealed class FakeVoiceApiTests
     }
 
     [Fact]
+    public async Task UploadedIconsAreReadBackWithTheTypeFromTheirBytes()
+    {
+        var api = new FakeRepositoryApiClient().Voice.V1;
+        var server = Guid.NewGuid();
+
+        // A 1x1 GIF header and its CRC32.
+        const long iconId = 3206790928;
+        byte[] gif = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 0, 1, 0];
+
+        await api.PutIcon(server, iconId, new VoiceIconDto { Content = gif, ContentType = "text/html" });
+
+        Assert.Equal("image/gif", (await api.GetIcon(server, iconId)).Result!.Data!.ContentType);
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.PutIcon(server, 1, new VoiceIconDto { Content = gif })).StatusCode);
+    }
+
+    [Fact]
     public async Task TiedProfilesPageInSqlServerIdentifierOrder()
     {
         var client = new FakeRepositoryApiClient();

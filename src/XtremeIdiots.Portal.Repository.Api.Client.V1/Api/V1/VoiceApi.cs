@@ -47,6 +47,19 @@ public sealed class VoiceApi(ILogger<BaseApi<RepositoryApiClientOptions>> logger
         return (await ExecuteAsync(request, cancellationToken).ConfigureAwait(false)).ToApiResult<CollectionModel<VoiceProfileSummaryDto>>();
     }
 
+    public async Task<ApiResult> PutIcon(Guid serverId, long iconId, VoiceIconDto icon, CancellationToken cancellationToken = default)
+    {
+        var request = await CreateRequestAsync($"v1/voice-servers/{serverId}/icons/{iconId}", Method.Put, cancellationToken).ConfigureAwait(false);
+        request.AddJsonBody(icon);
+        return (await ExecuteAsync(request, cancellationToken).ConfigureAwait(false)).ToApiResult();
+    }
+
+    public async Task<ApiResult<VoiceIconDto>> GetIcon(Guid serverId, long iconId, CancellationToken cancellationToken = default)
+    {
+        var request = await CreateRequestAsync($"v1/voice-servers/{serverId}/icons/{iconId}", Method.Get, cancellationToken).ConfigureAwait(false);
+        return (await ExecuteAsync(request, cancellationToken).ConfigureAwait(false)).ToApiResult<VoiceIconDto>();
+    }
+
     public async Task<ApiResult<VoiceProfileDto>> GetProfile(Guid voiceIdentityId, CancellationToken cancellationToken = default)
     {
         var request = await CreateRequestAsync($"v1/voice-profiles/{voiceIdentityId}", Method.Get, cancellationToken).ConfigureAwait(false);
